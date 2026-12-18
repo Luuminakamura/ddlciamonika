@@ -1,0 +1,13 @@
+config.json
+.env
+__pycache__/
+*.py[cod]
+*.rpyc
+bridge/memory*.json*
+*.log
+
+config.json.tmp
+
+/dist/
+/build/
+*.spec
