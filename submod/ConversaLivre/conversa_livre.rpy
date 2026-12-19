@@ -45,7 +45,7 @@ init -990 python:
     store.mas_submod_utils.Submod(
         author="Luuminakamura",
         name="Conversa Livre",
-        version="0.2.1",
+        version="0.2.2",
         description=ddlcia.tr("desc"),
         settings_pane="ddlcia_panel"
     )
@@ -332,7 +332,6 @@ label ddlcia_write:
 
     $ ddlcia.interrupted = False
     show screen ddlcia_interrupt
-    m 1eua "[ddlcia.txt_think]{nw}"
     $ ddlcia_result = None
     if not ddlcia.interrupted:
         $ ddlcia_result = ddlcia.run(ddlcia.send, (ddlcia_input, ddlcia_cloud, ddlcia_dest, ddlcia.snapshot()), 67)

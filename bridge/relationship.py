@@ -22,6 +22,13 @@ def norm(text):
     return " ".join(unicodedata.normalize("NFKD", text.lower()).encode("ascii", "ignore").decode().split())
 
 
+def variant(reply, index):
+    for kind in ("romance", "cold", "favor", "long"):
+        if reply == tr(kind) and index:
+            return tr(kind + str(index))
+    return reply
+
+
 def policy(state, message):
     t = norm(message)
     low = state in STATES[:3]
@@ -32,13 +39,34 @@ def policy(state, message):
     if state in STATES[:2]:
         return "recusa", tr("cold")
     if low:
-        if re.search(r"pet name|nickname|call me|love me|cuddle|hold me|darling|beij|abrac|apelido|me cham|te amo|me ama|amor|carinho|namor|colo\b|casar|love you|kiss|hug", t):
+        if re.search(r"\b(?:pet name|nickname|call me|love me|cuddle|hold me|darling|sweetheart|girlfriend|my love|love you|kiss\w*|hug\w*|beij\w*|abrac\w*|apelido\w*|me cham(?:a|e|ar) de|te amo|me ama|meu amor|amor(?:zinho)?|carinho\w*|namorar|casar|colo)\b", t):
             return "recusa", tr("romance")
-        if re.search(r"favour|help me|do me|could you|can you|write me|favor|me ajud|ajud[ae]|faz |faca |escrev|pode |poderia |me da |me ensin|pra mim|para mim", t):
+        if re.search(r"\b(?:do me a favou?r|um favor|help me|write me|teach me|(?:could|can|would) you (?:do|make|help|write|give|teach)|can you help|do this for me|faz(?:er)? (?:um favor|uma coisa|algo|isso|qualquer coisa)|faca (?:um favor|o favor|isso|uma coisa)|(?:pode|poderia) (?:me )?ajud\w*|me ajud\w*|ajud[ae] (?:com|nessa|nisso|por favor)|me ensin\w*|me (?:da|dar)\b|faz(?:er)? (?:algo|isso|qualquer coisa) (?:pra|para) mim)\b", t):
             return "recusa", tr("favor")
-        if re.search(r"all night|for hours|long talk|long chat|long time|long[ao]|horas|muito tempo|a noite|sem parar|bastante|madrugada", t):
+        if re.search(r"\b(?:all night|for hours|for a long time|long talk|long chat|talk(?:ing)? for (?:hours|a long time)|(?:vamos )?conversar (?:por horas|muito tempo|bastante|a noite (?:toda|inteira)|ate de madrugada)|conversa longa|por horas|por muito tempo|a noite (?:toda|inteira)|ficar (?:horas|muito tempo)|sem parar|o dia (?:todo|inteiro))\b", t):
             return "recusa", tr("long")
     return "", ""
+
+
+REFUSAL_CODES = ("1ekc", "1eka", "1esc", "1dkc")
+
+
+def refusal_ok(text, language):
+    """A recusa gerada pela IA precisa soar como recusa, não como concordância."""
+    t = norm(text)
+    if language == "pt-BR":
+        return bool(re.search(
+            r"\b(?:nao|nunca|sem|prefiro|preferia|melhor|devagar|distancia|espaco|calma|"
+            r"sinto muito|desculp\w*|perdao|deixa\w*|depois|outro dia|outra hora|"
+            r"nao quero|nao posso|nao me sinto|nao estou|nao vou|agora nao|ainda nao|"
+            r"vamos (?:so |apenas )?conversar|so conversar|conversar sobre outra coisa|"
+            r"mudar de assunto|pouco tempo|pouquinho|preciso|sozinha|sozinho|evitar|"
+            r"quieta|silencio)\b", t))
+    return bool(re.search(
+        r"\b(?:no|not|never|without|prefer|rather|better|slow|distance|space|calm|"
+        r"sorry|apolog\w*|leave|later|another (?:day|time)|some time|need|little while|"
+        r"don'?t|can'?t|won'?t|cannot|can not|not ready|not now|not today|"
+        r"just talk|change the subject|too hurt|hurt right now|quiet|silence)\b", t))
 
 
 def annotate(record, message):
@@ -83,6 +111,8 @@ def instruction(state, game, record, message):
             prompt += tr("recall") + ranked[0]["texto"]
     else:
         prompt += tr("nohint")
+    if (turns and turns % 4 == 0) or away:
+        prompt += tr("initiative")
     return prompt, "", ""
 
 

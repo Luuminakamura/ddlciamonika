@@ -22,6 +22,7 @@ else:
 DEFAULTS = {
     "ollama": ("http://127.0.0.1:11434/v1", "llama3.2"),
     "openai-compat": ("https://api.openai.com/v1", "gpt-4o-mini"),
+    "grok": ("https://api.x.ai/v1", "grok-4.3"),
     "gemini": ("https://generativelanguage.googleapis.com/v1beta", "gemini-3.5-flash-lite"),
 }
 EXPRESSIONS = ('1eua', '1hua', '1eka', '1hksdlb', '1wud', '1ekc', '1hub', '1eub', '1ekbsa', '1rksdla', '1tuu', '1esc', '1euc', '1dkc')
@@ -53,6 +54,8 @@ def configure(data):
             or parsed.username is not None or parsed.query or parsed.fragment
             or (not local and parsed.scheme != "https") or parsed.port == 0):
         raise Invalid()
+    if provider == "grok" and url != base:
+        raise Invalid()
     if provider == "ollama" and not local:
         raise Invalid()
     cfg = dict(provider=provider, base_url=url, cloud=not local,
@@ -68,7 +71,7 @@ def configure(data):
     cfg["quick"] = data.get("quick") is True
     key = data.get("api_key", "")
     if url == base and not local:
-        env = "GEMINI_API_KEY" if provider == "gemini" else "OPENAI_API_KEY"
+        env = {"gemini": "GEMINI_API_KEY", "grok": "XAI_API_KEY"}.get(provider, "OPENAI_API_KEY")
         key = key or os.getenv(env)
     if key and provider != "ollama":
         cfg["key"] = field(key, 4096)
@@ -114,6 +117,9 @@ def provider_request(cfg, turns, extra=""):
                    "messages": [{"role": "system", "content": prompt}] + turns}
         limit = "max_completion_tokens" if cfg["base_url"] == DEFAULTS["openai-compat"][0] else "max_tokens"
         payload[limit] = cfg["max_tokens"]
+        if cfg["provider"] == "grok" and cfg["model"] == "grok-4.3":
+            payload["reasoning_effort"] = "none"
+            payload["response_format"] = {"type": "json_object"}
     return Request(url, json.dumps(payload).encode(), headers)
 
 
@@ -293,6 +299,12 @@ class Handler(BaseHTTPRequestHandler):
                 raise Invalid()
             turns = messages(body)
             mode, fallback = rel.policy(state, turns[-1]["content"])
+            if mode == "recusa":
+                # A fixed-size counter per language and boundary. No player text retained.
+                with self.server.refusal_lock:
+                    count = self.server.refusals.get((target, fallback), 0)
+                    self.server.refusals[target, fallback] = (count + 1) % 4
+                fallback = rel.variant(fallback, count)
             if mode in ("cuidado", "limite") or state in rel.STATES[:2]:
                 return self.reply(200, {"texto":fallback, "expressao":"1ekc"})
         except (ValueError, RecursionError, socket.timeout):
@@ -300,7 +312,7 @@ class Handler(BaseHTTPRequestHandler):
         if cfg["cloud"] and (body.get("consentimento") is not True or
                              body.get("destino", identity(cfg)) != identity(cfg)):
             return self.reply(403, {"erro": "consentimento"})
-        if not self.server.demo and cfg["base_url"] in (DEFAULTS["gemini"][0], DEFAULTS["openai-compat"][0]) and not cfg.get("key"):
+        if not self.server.demo and cfg["base_url"] in (DEFAULTS["gemini"][0], DEFAULTS["openai-compat"][0], DEFAULTS["grok"][0]) and not cfg.get("key"):
             return self.reply(503, {"erro": "chave_ausente"})
         if not self.server.slot.acquire(False):
             return self.reply(429, {"erro": "ocupado"})
@@ -318,15 +330,25 @@ class Handler(BaseHTTPRequestHandler):
                 context[0] = dict(context[0], content=tr("summary") +
                                   summary[:1500] +  "\n" + tr("message") + context[0]["content"])
             msg = turns[-1]["content"]
-            extra, mode, fallback = rel.instruction(state, body.get("contexto",""), record, msg)
+            extra, mode, _ = rel.instruction(state, body.get("contexto",""), record, msg)
             req = provider_request(cfg, context, extra)
             output = decode(fetch(req, cfg["timeout"]), cfg["provider"])
-            if not mode and rel.wrong_language(output["texto"], target):
-                output = {"texto":tr("wrongLang"), "expressao":"1eka"}
-            if rel.unsafe(output["texto"]):
-                output = {"texto":tr("unsafe"), "expressao":"1ekc"}
-            if mode:
-                output = {"texto":fallback, "expressao":"1ekc"}
+            if rel.wrong_language(output["texto"], target):
+                output = ({"texto": fallback, "expressao": "1ekc"} if mode else
+                          {"texto": tr("wrongLang"), "expressao": "1eka"})
+            elif rel.unsafe(output["texto"]):
+                output = ({"texto": fallback, "expressao": "1ekc"} if mode else
+                          {"texto": tr("unsafe"), "expressao": "1ekc"})
+            elif mode:
+                # A IA escreve a própria recusa; se concordar ou fugir do tom, usa a fala reserva.
+                if rel.refusal_ok(output["texto"], target):
+                    codes = output.get("expressoes") or [output["expressao"]]
+                    codes = [c if c in rel.REFUSAL_CODES else "1ekc" for c in codes]
+                    output = {"texto": output["texto"], "expressao": codes[0]}
+                    if len(codes) > 1:
+                        output["expressoes"] = codes
+                else:
+                    output = {"texto": fallback, "expressao": "1ekc"}
             if path:
                 record.update(remember(summary, turns + [{"role": "assistant", "content": output["texto"]}]))
                 if not mode:
@@ -356,6 +378,8 @@ def make_server(cfg, port=None, memory=None, demo=False):
     server.cfg = cfg
     server.memory = memory
     server.demo = demo
+    server.refusal_lock = threading.Lock()
+    server.refusals = {}
     server.slot = threading.Lock()
     return server
 

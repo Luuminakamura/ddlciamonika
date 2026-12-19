@@ -10,8 +10,8 @@ import zipfile
 ROOT = Path(__file__).resolve().parent
 SOURCE = ROOT / "submod/ConversaLivre"
 DIST = ROOT / "dist"
-DEST = DIST / "ConversaLivre-v0.2.1.zip"
-SECRET = re.compile(rb"AIza[\w-]{16,}|(?<![A-Za-z])sk-[a-zA-Z0-9_-]{16,}|(?i:\bBearer[ \t]+[a-zA-Z0-9_./+-]{10,})")
+DEST = DIST / "ConversaLivre-v0.2.2.zip"
+SECRET = re.compile(rb"xai-[\w-]{16,}|AIza[\w-]{16,}|(?<![A-Za-z])sk-[a-zA-Z0-9_-]{16,}|(?i:\bBearer[ \t]+[a-zA-Z0-9_./+-]{10,})")
 
 
 def check(name, data):

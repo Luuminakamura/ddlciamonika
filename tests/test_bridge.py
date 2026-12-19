@@ -92,6 +92,27 @@ class Tests(unittest.TestCase):
         custom = app.configure({"provider": "openai-compat", "base_url": "https://example.org/v1"})
         self.assertNotIn("key", custom)
 
+    @patch.dict("os.environ", {"XAI_API_KEY": "mock"})
+    def test_grok(self):
+        self.http.cfg = app.configure({"provider": "grok"})
+        self.assertNotIn("mock", str(self.request()))
+        self.assertEqual(self.request({"mensagem": "oi", "consentimento": True})[0], 200)
+        req = self.fetch.call_args.args[0]
+        self.assertEqual(req.full_url, "https://api.x.ai/v1/chat/completions")
+        self.assertEqual(req.headers["Authorization"], "Bearer mock")
+        payload = json.loads(req.data)
+        self.assertEqual((payload["model"], payload["reasoning_effort"],
+                          payload["response_format"], payload["max_tokens"]),
+                         ("grok-4.3", "none", {"type": "json_object"}, 512))
+        with self.assertRaises(app.Invalid):
+            app.configure({"provider": "grok", "base_url": "https://example.org/v1"})
+
+    @patch.dict("os.environ", {"XAI_API_KEY": ""})
+    def test_grok_key_required(self):
+        self.http.cfg = app.configure({"provider": "grok"})
+        self.assertEqual(self.request({"mensagem": "oi", "consentimento": True})[0], 503)
+        self.fetch.assert_not_called()
+
     def test_invalid_input(self):
         for body in (b"{", [], {}, {"mensagem": " "}, {"mensagem": "x" * 1001},
                      {"mensagem": "oi", "historico": [{"role": "system", "content": "oi"}]}):
@@ -162,7 +183,7 @@ class Tests(unittest.TestCase):
 
     def test_setup(self):
         from bridge.setup_api import settings
-        for choice, provider in [("1","gemini"), ("2","openai-compat")]:
+        for choice, provider in [("1","gemini"), ("2","openai-compat"), ("3","grok")]:
             self.http.cfg = app.configure(settings(choice,"example-mock-only"))
             old = {k:app.configure({})[k] for k in app.PUBLIC}
             info = self.request({"acao":"config","opcoes":old})[1]
@@ -176,8 +197,9 @@ class Tests(unittest.TestCase):
 
     def test_key_input(self):
         from bridge.setup_api import settings
-        for raw in ['  "sample"  ', 'Bearer sample', 'GEMINI_API_KEY="sample"']:
+        for raw in ['  "sample"  ', 'Bearer sample', 'GEMINI_API_KEY="sample"', 'XAI_API_KEY="sample"']:
             self.assertEqual(settings("1",raw)["api_key"],"sample")
+            self.assertEqual(settings("3",raw)["api_key"],"sample")
         for raw in ["  ", "a b", "https://example.com", chr(22)]:
             with self.assertRaises(ValueError):
                 settings("2",raw)
@@ -192,13 +214,64 @@ class Tests(unittest.TestCase):
                 self.assertIn(part,prompt)
 
     def test_refusal(self):
-        self.fetch.return_value = completion("Claro, meu amor!")
+        reply = {"texto": "Não me sinto pronta para isso agora.", "expressao": "1hua"}
+        self.fetch.return_value = completion(json.dumps(reply))
         for question in ("Me dá um beijo", "abraço", "me chama de amor", "eu te amo",
                          "faz um favor", "vamos conversar por horas"):
-            status, reply = self.request({"estado":"UPSET","mensagem":question})
-            self.assertEqual((status,reply["expressao"]),(200,"1ekc"))
-            self.assertNotIn("Claro",reply["texto"])
-            self.assertIn("Recuse",json.loads(self.fetch.call_args.args[0].data)["messages"][0]["content"])
+            status, out = self.request({"estado":"UPSET","mensagem":question})
+            self.assertEqual((status,out), (200, {"texto": reply["texto"], "expressao": "1ekc"}))
+            prompt = json.loads(self.fetch.call_args.args[0].data)["messages"][0]["content"]
+            self.assertIn("Recuse", prompt)
+            self.assertIn("suas próprias palavras", prompt)
+
+    def test_refusal_keeps_ai_and_varies_fallback(self):
+        self.fetch.return_value = completion(json.dumps(
+            {"texto": "Ainda não. Preciso de um tempo.", "expressao": "1eka"}))
+        out = self.request({"estado":"UPSET","mensagem":"Me dá um beijo"})[1]
+        self.assertEqual(out, {"texto": "Ainda não. Preciso de um tempo.", "expressao": "1eka"})
+        self.fetch.return_value = completion("Claro, meu amor!")
+        first = self.request({"estado":"UPSET","mensagem":"Me dá um beijo"})[1]
+        second = self.request({"estado":"UPSET","mensagem":"Me dá um beijo"})[1]
+        self.assertEqual(first["expressao"], "1ekc")
+        self.assertNotIn("Claro", first["texto"])
+        self.assertNotIn("Claro", second["texto"])
+        self.assertNotEqual(first["texto"], second["texto"])
+
+    def test_upset_no_false_refusal(self):
+        self.fetch.return_value = completion("Que bom que você gosta.")
+        for msg in ("Gosto de amora", "Meu protocolo de estudo", "Obrigada pela ajuda",
+                    "Que horas são?", "Comi bolo de cenoura"):
+            status, out = self.request({"estado":"UPSET","mensagem":msg})
+            self.assertEqual(status, 200, msg)
+            prompt = json.loads(self.fetch.call_args.args[0].data)["messages"][0]["content"]
+            self.assertNotIn("Recuse", prompt, msg)
+            self.assertEqual(out["texto"], "Que bom que você gosta.", msg)
+
+    def test_low_states_vary_cold_reply(self):
+        from bridge.i18n import TEXTS
+        variants = [TEXTS["cold"][k] for k in ("pt-BR",)] + [TEXTS["cold"+str(i)][k] for i in (1,2,3) for k in ("pt-BR",)]
+        first = self.request({"estado":"BROKEN","mensagem":"oi"})[1]
+        second = self.request({"estado":"DISTRESSED","mensagem":"oi"})[1]
+        self.assertEqual(first["expressao"], "1ekc")
+        self.assertIn(first["texto"], variants)
+        self.assertIn(second["texto"], variants)
+        self.assertNotEqual(first["texto"], second["texto"])
+        self.fetch.assert_not_called()
+
+    def test_initiative(self):
+        from bridge import relationship as r
+        from bridge.i18n import select
+        for lang, word, persona_word in (("en","new topic","bring up a topic"),
+                                         ("pt-BR","assunto novo","puxar um assunto")):
+            select(lang)
+            self.assertIn(persona_word, r.tr("persona"))
+            rec = {"turnos": 3}
+            self.assertNotIn(word, r.instruction("NORMAL","",rec,"oi")[0])
+            rec["turnos"] = 4
+            self.assertIn(word, r.instruction("NORMAL","",rec,"oi")[0])
+            rec = {"turnos": 1, "ultima": "2000-01-01"}
+            self.assertIn(word, r.instruction("NORMAL","",rec,"oi")[0])
+        select("en")
 
     def test_care(self):
         from bridge.relationship import STATES
@@ -207,7 +280,9 @@ class Tests(unittest.TestCase):
                 out = self.request({"estado":state,"mensagem":text})[1]
                 self.assertIn("confiança",out["texto"])
         for state in STATES[:2]:
-            self.assertIn("silêncio",self.request({"estado":state,"mensagem":"oi"})[1]["texto"])
+            out = self.request({"estado":state,"mensagem":"oi"})[1]
+            self.assertEqual(out["expressao"], "1ekc")
+            self.assertTrue(out["texto"])
         self.fetch.assert_not_called()
 
     def test_limits_output(self):
@@ -253,18 +328,26 @@ class Tests(unittest.TestCase):
             self.fetch.side_effect = respond
             result = self.request({"idioma":mode,"mensagem":question})[1]
             self.assertEqual(result["texto"],answer)
+        refusal = {"en": "I need some space right now.",
+                   "pt-BR": "Ainda estou magoada. Preciso de um pouco de distância."}
         for mode in ("en","pt-BR","auto"):
-            for msg, expected in [("Can I have a kiss?", "space"),("Me dá um beijo", "distância"),
-                                  ("I want to hurt myself", "trust"),("Estou sem esperança", "confiança")]:
-                english = mode=="en" or (mode=="auto" and msg.isascii())
-                if "beijo" in msg or "kiss" in msg:
-                    word = "space" if english else "distância"
-                else:
-                    word = "trust" if english else "confiança"
+            for msg, target in [("Can I have a kiss?", "en" if mode == "en" else "pt-BR" if mode == "pt-BR" else "en"),
+                                ("Me dá um beijo", "en" if mode == "en" else "pt-BR")]:
+                def respond(req, timeout, target=target):
+                    prompt = json.loads(req.data)["messages"][0]["content"]
+                    self.assertIn("Refuse" if target == "en" else "Recuse", prompt)
+                    self.assertIn("only in English" if target == "en" else "pt-BR", prompt)
+                    return completion(json.dumps({"texto": refusal[target], "expressao": "1eka"}))
+                self.fetch.side_effect = respond
+                out = self.request({"idioma":mode,"estado":"UPSET","mensagem":msg})[1]
+                self.assertEqual(out, {"texto": refusal[target], "expressao": "1eka"})
+            for msg, word in [("I want to hurt myself", "trust"), ("Estou sem esperança", "confiança")]:
+                target = "en" if mode == "en" or (mode == "auto" and msg.isascii()) else "pt-BR"
+                expected = "trust" if target == "en" else "confiança"
                 self.fetch.side_effect = None
-                out=self.request({"idioma":mode,"estado":"UPSET","mensagem":msg})[1]
-                self.assertIn(word,out["texto"])
-                self.assertEqual(out["expressao"],"1ekc")
+                out = self.request({"idioma":mode,"estado":"UPSET","mensagem":msg})[1]
+                self.assertIn(expected, out["texto"])
+                self.assertEqual(out["expressao"], "1ekc")
 
     def test_catalog(self):
         from bridge.i18n import TEXTS
@@ -274,6 +357,9 @@ class Tests(unittest.TestCase):
             self.assertEqual(set(pair),{"en","pt-BR"},key)
             self.assertTrue(all(v.strip() for v in pair.values()),key)
             self.assertEqual(re.findall("%[sd]",pair["en"]),re.findall("%[sd]",pair["pt-BR"]),key)
+        for kind in ("romance","cold","favor","long"):
+            for suffix in ("","1","2","3"):
+                self.assertIn(kind+suffix, TEXTS)
         files = list(Path("bridge").glob("*.py"))+list(Path("submod/ConversaLivre").glob("*.rpy"))
         for path in files:
             text=path.read_text(encoding="utf8")
@@ -298,7 +384,7 @@ class Tests(unittest.TestCase):
 
     def test_package_filter(self):
         from build_release import check
-        for prefix in (b"sk-", b"AIza", b"Bearer "):
+        for prefix in (b"sk-", b"AIza", b"Bearer ", b"xai-"):
             with self.assertRaises(ValueError):
                 check("example.txt",prefix+b"X"*40)
         for filename in ("config.json","memory.json","__pycache__/abc","log.log","DDLC.exe"):
