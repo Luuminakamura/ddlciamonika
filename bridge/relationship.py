@@ -36,8 +36,6 @@ def policy(state, message):
         return "cuidado", tr("care")
     if re.search(r"\b(explicit sex|sexual details|sexting|sexo|porno\w*|nudes?|transar|pelad[ao]|erotic\w*)\b", t):
         return "limite", tr("sexual")
-    if state in STATES[:2]:
-        return "recusa", tr("cold")
     if low:
         if re.search(r"\b(?:pet name|nickname|call me|love me|cuddle|hold me|darling|sweetheart|girlfriend|my love|love you|kiss\w*|hug\w*|beij\w*|abrac\w*|apelido\w*|me cham(?:a|e|ar) de|te amo|me ama|meu amor|amor(?:zinho)?|carinho\w*|namorar|casar|colo)\b", t):
             return "recusa", tr("romance")

@@ -11,3 +11,12 @@ config.json.tmp
 /dist/
 /build/
 *.spec
+
+*.apk
+*.jks
+*.p12
+*.keystore
+*.dpapi
+cl_pair.txt
+local.properties
+.gradle/

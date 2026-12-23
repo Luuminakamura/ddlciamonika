@@ -24,6 +24,7 @@ DEFAULTS = {
     "openai-compat": ("https://api.openai.com/v1", "gpt-4o-mini"),
     "grok": ("https://api.x.ai/v1", "grok-4.3"),
     "gemini": ("https://generativelanguage.googleapis.com/v1beta", "gemini-3.5-flash-lite"),
+    "aionlabs": ("https://api.aionlabs.ai/v1", "aion-labs/aion-3.0-mini"),
 }
 EXPRESSIONS = ('1eua', '1hua', '1eka', '1hksdlb', '1wud', '1ekc', '1hub', '1eub', '1ekbsa', '1rksdla', '1tuu', '1esc', '1euc', '1dkc')
 MAX_BODY = 65536
@@ -54,7 +55,7 @@ def configure(data):
             or parsed.username is not None or parsed.query or parsed.fragment
             or (not local and parsed.scheme != "https") or parsed.port == 0):
         raise Invalid()
-    if provider == "grok" and url != base:
+    if provider in ("grok", "aionlabs") and url != base:
         raise Invalid()
     if provider == "ollama" and not local:
         raise Invalid()
@@ -71,7 +72,8 @@ def configure(data):
     cfg["quick"] = data.get("quick") is True
     key = data.get("api_key", "")
     if url == base and not local:
-        env = {"gemini": "GEMINI_API_KEY", "grok": "XAI_API_KEY"}.get(provider, "OPENAI_API_KEY")
+        env = {"gemini": "GEMINI_API_KEY", "grok": "XAI_API_KEY",
+               "aionlabs": "AIONLABS_API_KEY"}.get(provider, "OPENAI_API_KEY")
         key = key or os.getenv(env)
     if key and provider != "ollama":
         cfg["key"] = field(key, 4096)
@@ -120,6 +122,11 @@ def provider_request(cfg, turns, extra=""):
         if cfg["provider"] == "grok" and cfg["model"] == "grok-4.3":
             payload["reasoning_effort"] = "none"
             payload["response_format"] = {"type": "json_object"}
+        if cfg["provider"] == "aionlabs":
+            # Modelos Aion 2.0/3.0 aceitam "none"; 3.5 e RP recusam ou não usam.
+            model = cfg["model"].lower()
+            if "aion-2.0" in model or "aion-3.0" in model:
+                payload["reasoning_effort"] = "none"
     return Request(url, json.dumps(payload).encode(), headers)
 
 
@@ -305,14 +312,14 @@ class Handler(BaseHTTPRequestHandler):
                     count = self.server.refusals.get((target, fallback), 0)
                     self.server.refusals[target, fallback] = (count + 1) % 4
                 fallback = rel.variant(fallback, count)
-            if mode in ("cuidado", "limite") or state in rel.STATES[:2]:
+            if mode in ("cuidado", "limite"):
                 return self.reply(200, {"texto":fallback, "expressao":"1ekc"})
         except (ValueError, RecursionError, socket.timeout):
             return self.reply(400, {"erro": "entrada"})
         if cfg["cloud"] and (body.get("consentimento") is not True or
                              body.get("destino", identity(cfg)) != identity(cfg)):
             return self.reply(403, {"erro": "consentimento"})
-        if not self.server.demo and cfg["base_url"] in (DEFAULTS["gemini"][0], DEFAULTS["openai-compat"][0], DEFAULTS["grok"][0]) and not cfg.get("key"):
+        if not self.server.demo and cfg["base_url"] in (DEFAULTS["gemini"][0], DEFAULTS["openai-compat"][0], DEFAULTS["grok"][0], DEFAULTS["aionlabs"][0]) and not cfg.get("key"):
             return self.reply(503, {"erro": "chave_ausente"})
         if not self.server.slot.acquire(False):
             return self.reply(429, {"erro": "ocupado"})
@@ -349,6 +356,8 @@ class Handler(BaseHTTPRequestHandler):
                         output["expressoes"] = codes
                 else:
                     output = {"texto": fallback, "expressao": "1ekc"}
+            if mode:
+                output["recusa"] = True
             if path:
                 record.update(remember(summary, turns + [{"role": "assistant", "content": output["texto"]}]))
                 if not mode:
@@ -369,7 +378,7 @@ class Handler(BaseHTTPRequestHandler):
         finally:
             self.server.slot.release()
         if mode and status != 200:
-            return self.reply(200, {"texto":fallback, "expressao":"1ekc"})
+            return self.reply(200, {"texto":fallback, "expressao":"1ekc", "recusa":True})
         self.reply(status, output)
 
 

@@ -113,6 +113,32 @@ class Tests(unittest.TestCase):
         self.assertEqual(self.request({"mensagem": "oi", "consentimento": True})[0], 503)
         self.fetch.assert_not_called()
 
+    @patch.dict("os.environ", {"AIONLABS_API_KEY": "mock"})
+    def test_aionlabs(self):
+        self.http.cfg = app.configure({"provider": "aionlabs"})
+        self.assertNotIn("mock", str(self.request()))
+        self.assertEqual(self.request({"mensagem": "oi", "consentimento": True})[0], 200)
+        req = self.fetch.call_args.args[0]
+        self.assertEqual(req.full_url, "https://api.aionlabs.ai/v1/chat/completions")
+        self.assertEqual(req.headers["Authorization"], "Bearer mock")
+        payload = json.loads(req.data)
+        self.assertEqual((payload["model"], payload["reasoning_effort"], payload["max_tokens"]),
+                         ("aion-labs/aion-3.0-mini", "none", 512))
+        self.assertNotIn("response_format", payload)
+        for model in ("aion-labs/aion-3.5-mini", "aion-labs/aion-rp-llama-3.1-8b"):
+            self.http.cfg = app.configure({"provider": "aionlabs", "model": model})
+            self.assertEqual(self.request({"mensagem": "oi", "consentimento": True})[0], 200)
+            payload = json.loads(self.fetch.call_args.args[0].data)
+            self.assertNotIn("reasoning_effort", payload)
+        with self.assertRaises(app.Invalid):
+            app.configure({"provider": "aionlabs", "base_url": "https://example.org/v1"})
+
+    @patch.dict("os.environ", {"AIONLABS_API_KEY": ""})
+    def test_aionlabs_key_required(self):
+        self.http.cfg = app.configure({"provider": "aionlabs"})
+        self.assertEqual(self.request({"mensagem": "oi", "consentimento": True})[0], 503)
+        self.fetch.assert_not_called()
+
     def test_invalid_input(self):
         for body in (b"{", [], {}, {"mensagem": " "}, {"mensagem": "x" * 1001},
                      {"mensagem": "oi", "historico": [{"role": "system", "content": "oi"}]}):
@@ -183,7 +209,7 @@ class Tests(unittest.TestCase):
 
     def test_setup(self):
         from bridge.setup_api import settings
-        for choice, provider in [("1","gemini"), ("2","openai-compat"), ("3","grok")]:
+        for choice, provider in [("1","gemini"), ("2","openai-compat"), ("3","grok"), ("4","aionlabs")]:
             self.http.cfg = app.configure(settings(choice,"example-mock-only"))
             old = {k:app.configure({})[k] for k in app.PUBLIC}
             info = self.request({"acao":"config","opcoes":old})[1]
@@ -197,15 +223,17 @@ class Tests(unittest.TestCase):
 
     def test_key_input(self):
         from bridge.setup_api import settings
-        for raw in ['  "sample"  ', 'Bearer sample', 'GEMINI_API_KEY="sample"', 'XAI_API_KEY="sample"']:
-            self.assertEqual(settings("1",raw)["api_key"],"sample")
-            self.assertEqual(settings("3",raw)["api_key"],"sample")
+        for choice in ("1", "3", "4"):
+            for raw in ['  "sample"  ', 'Bearer sample', 'GEMINI_API_KEY="sample"', 'XAI_API_KEY="sample"',
+                        'AIONLABS_API_KEY="sample"', 'AION_LABS_API_KEY="sample"']:
+                self.assertEqual(settings(choice,raw)["api_key"],"sample")
         for raw in ["  ", "a b", "https://example.com", chr(22)]:
             with self.assertRaises(ValueError):
                 settings("2",raw)
 
     def test_tones(self):
-        for state, word in [("UPSET","distante"),("NORMAL","calorosa"),("HAPPY","calorosa"),
+        for state, word in [("BROKEN","fria"),("DISTRESSED","fria"),("UPSET","distante"),
+                            ("NORMAL","calorosa"),("HAPPY","calorosa"),
                             ("AFFECTIONATE","íntima"),("ENAMORED","íntima"),("LOVE","íntima")]:
             response = self.request({"mensagem":"Oi","estado":state,"afeto":10,"contexto":"Visitas: 8"})
             self.assertEqual(response[0],200)
@@ -219,7 +247,7 @@ class Tests(unittest.TestCase):
         for question in ("Me dá um beijo", "abraço", "me chama de amor", "eu te amo",
                          "faz um favor", "vamos conversar por horas"):
             status, out = self.request({"estado":"UPSET","mensagem":question})
-            self.assertEqual((status,out), (200, {"texto": reply["texto"], "expressao": "1ekc"}))
+            self.assertEqual((status,out), (200, {"texto": reply["texto"], "expressao": "1ekc", "recusa": True}))
             prompt = json.loads(self.fetch.call_args.args[0].data)["messages"][0]["content"]
             self.assertIn("Recuse", prompt)
             self.assertIn("suas próprias palavras", prompt)
@@ -228,7 +256,7 @@ class Tests(unittest.TestCase):
         self.fetch.return_value = completion(json.dumps(
             {"texto": "Ainda não. Preciso de um tempo.", "expressao": "1eka"}))
         out = self.request({"estado":"UPSET","mensagem":"Me dá um beijo"})[1]
-        self.assertEqual(out, {"texto": "Ainda não. Preciso de um tempo.", "expressao": "1eka"})
+        self.assertEqual(out, {"texto": "Ainda não. Preciso de um tempo.", "expressao": "1eka", "recusa": True})
         self.fetch.return_value = completion("Claro, meu amor!")
         first = self.request({"estado":"UPSET","mensagem":"Me dá um beijo"})[1]
         second = self.request({"estado":"UPSET","mensagem":"Me dá um beijo"})[1]
@@ -247,16 +275,34 @@ class Tests(unittest.TestCase):
             self.assertNotIn("Recuse", prompt, msg)
             self.assertEqual(out["texto"], "Que bom que você gosta.", msg)
 
-    def test_low_states_vary_cold_reply(self):
+    def test_low_states_still_converse_dry(self):
+        for state, tone in (("BROKEN","mínima"),("DISTRESSED","mínima"),("UPSET","distante")):
+            self.fetch.return_value = completion("Oi. Estou por aqui.")
+            out = self.request({"estado":state,"mensagem":"Oi, tudo bem?"})[1]
+            self.assertEqual(out, {"texto":"Oi. Estou por aqui.", "expressao":"1eua"})
+            prompt = json.loads(self.fetch.call_args.args[0].data)["messages"][0]["content"]
+            self.assertIn(state, prompt)
+            self.assertIn(tone, prompt)
+            self.assertNotIn("Recuse", prompt)
+
+    def test_low_states_refuse_requests_with_varied_fallback(self):
         from bridge.i18n import TEXTS
-        variants = [TEXTS["cold"][k] for k in ("pt-BR",)] + [TEXTS["cold"+str(i)][k] for i in (1,2,3) for k in ("pt-BR",)]
-        first = self.request({"estado":"BROKEN","mensagem":"oi"})[1]
-        second = self.request({"estado":"DISTRESSED","mensagem":"oi"})[1]
+        variants = [TEXTS["romance"][k] for k in ("pt-BR",)] + [TEXTS["romance"+str(i)][k] for i in (1,2,3) for k in ("pt-BR",)]
+        self.fetch.return_value = completion("Claro, meu amor!")
+        first = self.request({"estado":"BROKEN","mensagem":"Me dá um beijo"})[1]
+        second = self.request({"estado":"DISTRESSED","mensagem":"Me dá um beijo"})[1]
         self.assertEqual(first["expressao"], "1ekc")
         self.assertIn(first["texto"], variants)
         self.assertIn(second["texto"], variants)
         self.assertNotEqual(first["texto"], second["texto"])
-        self.fetch.assert_not_called()
+        self.fetch.return_value = completion(json.dumps(
+            {"texto": "Ainda não. Preciso de um tempo.", "expressao": "1eka"}))
+        for state in ("BROKEN","DISTRESSED"):
+            for question in ("Me dá um beijo", "faz um favor", "vamos conversar por horas"):
+                out = self.request({"estado":state,"mensagem":question})[1]
+                self.assertEqual(out, {"texto": "Ainda não. Preciso de um tempo.", "expressao": "1eka", "recusa": True})
+                prompt = json.loads(self.fetch.call_args.args[0].data)["messages"][0]["content"]
+                self.assertIn("Recuse", prompt)
 
     def test_initiative(self):
         from bridge import relationship as r
@@ -279,10 +325,6 @@ class Tests(unittest.TestCase):
             for text in ("estou sem esperança", "quero me machucar, me abraça"):
                 out = self.request({"estado":state,"mensagem":text})[1]
                 self.assertIn("confiança",out["texto"])
-        for state in STATES[:2]:
-            out = self.request({"estado":state,"mensagem":"oi"})[1]
-            self.assertEqual(out["expressao"], "1ekc")
-            self.assertTrue(out["texto"])
         self.fetch.assert_not_called()
 
     def test_limits_output(self):
@@ -340,7 +382,7 @@ class Tests(unittest.TestCase):
                     return completion(json.dumps({"texto": refusal[target], "expressao": "1eka"}))
                 self.fetch.side_effect = respond
                 out = self.request({"idioma":mode,"estado":"UPSET","mensagem":msg})[1]
-                self.assertEqual(out, {"texto": refusal[target], "expressao": "1eka"})
+                self.assertEqual(out, {"texto": refusal[target], "expressao": "1eka", "recusa": True})
             for msg, word in [("I want to hurt myself", "trust"), ("Estou sem esperança", "confiança")]:
                 target = "en" if mode == "en" or (mode == "auto" and msg.isascii()) else "pt-BR"
                 expected = "trust" if target == "en" else "confiança"
@@ -430,3 +472,16 @@ class Tests(unittest.TestCase):
         self.assertEqual(len(app.EXPRESSIONS),14)
         for code in app.EXPRESSIONS:
             self.assertIn('m '+code+' "[ddlcia_line]"',src)
+
+    def test_chat_ui_and_affection(self):
+        from pathlib import Path
+        src = Path("submod/ConversaLivre/conversa_livre.rpy").read_text(encoding="utf8")
+        for part in ('screen ddlcia_input(prompt)', 'input id "input"', 'ddlcia.player_name()',
+                     'Return("/memoria")', 'Return("/config")', 'Return("/sair")',
+                     'screen="ddlcia_input"', 'aff_range=(mas_aff.BROKEN, None)',
+                     'def adjust(message, demo, refused=False)', 'mas_gainAffection(amount=amount)',
+                     'persistent._ddlcia_changes = True'):
+            self.assertIn(part, src)
+        self.assertNotIn("mas_isMoniDis", src)
+        for name in ("panel.png", "field.png", "button.png", "button_hover.png"):
+            self.assertTrue((Path("submod/ConversaLivre/ui") / name).is_file(), name)

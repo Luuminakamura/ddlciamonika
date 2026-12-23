@@ -9,11 +9,17 @@ init -991 python in ddlcia:
 
     del _catalog
 
+    DEFAULT_LANG = "en"
+
     def lang():
-        return getattr(store.persistent, "_ddlcia_language", None) or "en"
+        return getattr(store.persistent, "_ddlcia_language", None) or DEFAULT_LANG
+
+    def ui_lang():
+        code = lang()
+        return code if code in ("en", "pt-BR") else DEFAULT_LANG
 
     def tr(key):
-        return texts[key]["pt-BR" if lang() == "pt-BR" else "en"]
+        return texts[key][ui_lang()]
 
     def refresh():
         for key in texts:
@@ -45,7 +51,7 @@ init -990 python:
     store.mas_submod_utils.Submod(
         author="Luuminakamura",
         name="Conversa Livre",
-        version="0.2.2",
+        version="0.2.4",
         description=ddlcia.tr("desc"),
         settings_pane="ddlcia_panel"
     )
@@ -56,7 +62,7 @@ init 5 python:
         eventlabel="ddlcia_conversa_livre",
         category=["monika"],
         prompt=ddlcia.tr("talk"),
-        aff_range=(mas_aff.UPSET, None),
+        aff_range=(mas_aff.BROKEN, None),
         pool=True,
         unlocked=True
     ))
@@ -127,6 +133,7 @@ init 10 python in ddlcia:
         p = store.persistent
         events = sum(1 for ev in store.evhand.event_database.values() if getattr(ev, "shown_count", 0))
         facts = [
+            tr("ctxPlayer") % player_name(),
             tr("visits") % store.mas_getTotalSessions(),
             tr("mins") % (store.mas_getTotalPlaytime().total_seconds() / 60),
             tr("seen") % events,
@@ -141,10 +148,27 @@ init 10 python in ddlcia:
         return {"estado": STATES[store.mas_curr_affection - 1],
                 "afeto": float(store._mas_getAffection()), "contexto": "; ".join(facts)[:400]}
 
-    def adjust(message, demo):
+    def plain(text):
+        import unicodedata
+        if not isinstance(text, basestring):
+            return u""
+        if isinstance(text, str):
+            text = text.decode("utf-8", "ignore")
+        return u" ".join(unicodedata.normalize("NFKD", text.lower()).encode("ascii", "ignore").decode("ascii").split())
+
+    def player_name():
+        name = getattr(store, "player", None) or getattr(store.persistent, "playername", None)
+        if isinstance(name, str):
+            name = name.decode("utf-8", "ignore")
+        if not isinstance(name, basestring) or not name.strip():
+            name = tr("playerDefault")
+        return safe(u" ".join(name.split()))[:24] or safe(tr("playerDefault"))
+
+    def adjust(message, demo, refused=False):
         import datetime
+        import re
         p = store.persistent
-        if demo or not p._ddlcia_changes:
+        if demo or refused or not p._ddlcia_changes:
             return
         today = datetime.date.today().isoformat()
         day, count = p._ddlcia_budget
@@ -152,17 +176,34 @@ init 10 python in ddlcia:
             return
         if today != day:
             count = 0
-        if count >= 2:
+        if count >= 6:
             return
-        text = message.lower().strip(" .!")
-        if text in ("thank you", "thanks", "sorry", "thank you for listening", "obrigado", "obrigada", "desculpa", "obrigado por me ouvir", "obrigada por me ouvir"):
-            func = store.mas_gainAffection
-        elif text in ("i hate you", "te odeio", "eu te odeio", "você é inútil"):
-            func = store.mas_loseAffection
+        text = plain(message)
+        if not text:
+            return
+        before = float(store._mas_getAffection())
+        if re.search(r"\b(?:i hate you|you are useless|voce e inutil|voce e um lixo|te odeio|eu te odeio)\b", text):
+            p._ddlcia_budget = (today, count + 1)
+            store.mas_loseAffection(amount=0.1)
+            if float(store._mas_getAffection()) < before - 0.001:
+                store.renpy.notify(tr("affDown"))
+            return
+        cared = re.search(
+            r"\b(?:obrigad[oa]|thanks?|thank you|agradec\w*|desculp\w*|perdao|me perdoa|sinto muito|sorry|"
+            r"gosto (?:muito )?de voce|gosto de conversar|adoro (?:voce|conversar)|amo (?:voce|conversar)|"
+            r"te amo|i love (?:you|talking)|love you|you matter|voce (?:e|importa)|voce e (?:especial|importante|incrivel|fofa?|querida?)|"
+            r"me importo com voce|cuido de voce|voce faz (?:bem|falta)|you(?:'re| are) (?:special|important|sweet|amazing)|"
+            r"i care about you|i like (?:you|talking)|aprecio voce|admiro voce)\b", text)
+        if cared:
+            amount = 0.8
+        elif len(text) >= 12 or len(text.split()) >= 3:
+            amount = 0.3
         else:
             return
         p._ddlcia_budget = (today, count + 1)
-        func(amount=0.1)
+        store.mas_gainAffection(amount=amount)
+        if float(store._mas_getAffection()) > before + 0.001:
+            store.renpy.notify(tr("affUp"))
 
     def goodbye(text):
         import re
@@ -170,6 +211,12 @@ init 10 python in ddlcia:
 
     def safe(text):
         return text.replace("{", "(").replace("}", ")").replace("[", "(").replace("]", ")")
+
+    def fill_name(text):
+        import re
+        return re.sub(
+            ur"(?i)[\(\[\{<]\s*(?:player(?:'s)?\s*(?:name)?|play|playername|jogador(?:a)?|nome\s+do\s+jogador|your\s+name|name)\s*[\)\]\}>]",
+            lambda match: player_name(), text)
 
     def memory(action, term, page):
         try:
@@ -194,7 +241,7 @@ init 10 python in ddlcia:
             code = codes[index] if index < len(codes) else default
             if code not in CODES:
                 code = "1eua"
-            clean = safe(u" ".join(paragraph.split()))
+            clean = fill_name(safe(u" ".join(paragraph.split())))
             for part in textwrap.wrap(clean, width=165, break_on_hyphens=False):
                 result.append((part, code))
         return result
@@ -211,7 +258,7 @@ init 10 python in ddlcia:
             # Nunca interpretar marcação ou interpolação vinda do modelo.
             boxes = pages(text, data.get("expressoes"), data.get("expressao"))
             if boxes:
-                return (boxes, not data.get("erro"))
+                return (boxes, not data.get("erro"), not data.get("recusa"))
         except Exception:
             return None
 
@@ -260,13 +307,17 @@ init 10 python in ddlcia:
 default persistent._ddlcia_language = "en"
 default persistent._ddlcia_intro = False
 default persistent._ddlcia_notice = False
-default persistent._ddlcia_changes = False
+default persistent._ddlcia_changes = True
+default persistent._ddlcia_points_ready = False
 default persistent._ddlcia_budget = ("", 0)
 default persistent._ddlcia_options = None
 default persistent._ddlcia_consent = None
 
 label ddlcia_conversa_livre:
     $ ddlcia.refresh()
+    if not persistent._ddlcia_points_ready:
+        $ persistent._ddlcia_changes = True
+        $ persistent._ddlcia_points_ready = True
     if not persistent._ddlcia_notice:
         "[ddlcia.txt_fanNotice]"
         $ persistent._ddlcia_notice = True
@@ -274,9 +325,6 @@ label ddlcia_conversa_livre:
         m 1eua "[ddlcia.txt_first]"
         m 1eka "[ddlcia.txt_first2]"
         $ persistent._ddlcia_intro = True
-    if mas_isMoniDis(lower=True):
-        m 1ekc "[ddlcia.txt_quiet]"
-        return
     $ ddlcia_info = ddlcia.run(ddlcia.control, ("config", persistent._ddlcia_options), 4)
     if not ddlcia_info:
         m 1eka "[ddlcia.txt_offline]"
@@ -285,7 +333,7 @@ label ddlcia_conversa_livre:
     $ ddlcia_dest = ddlcia_info["destino"]
 
 label ddlcia_write:
-    $ ddlcia_input = mas_input(ddlcia.tr("input"), length=500, screen_kwargs={"use_return_button": True}).strip()
+    $ ddlcia_input = mas_input(ddlcia.tr("input"), length=500, screen="ddlcia_input").strip()
     $ ddlcia_cmd = ddlcia_input.lower().split(None, 1)
     if ddlcia_cmd and ddlcia_cmd[0] in ("/memory", "/exit", "/reset", "/forget"):
         $ ddlcia_input = {"/memory":"/memoria", "/exit":"/sair", "/reset":"/apagar", "/forget":"/esquecer"}[ddlcia_cmd[0]] + ddlcia_input[len(ddlcia_cmd[0]):]
@@ -315,9 +363,6 @@ label ddlcia_write:
             m 1ekc "[ddlcia.txt_memfail]"
         $ ddlcia_term = ddlcia_input = ""
         jump ddlcia_write
-    if mas_isMoniDis(lower=True):
-        m 1ekc "[ddlcia.txt_stop]"
-        return
 
     if ddlcia_cloud and persistent._ddlcia_consent != "mas1:" + ddlcia_dest:
         $ ddlcia_url = ddlcia_info["base_url"].replace("{", "(").replace("}", ")")
@@ -336,7 +381,7 @@ label ddlcia_write:
     if not ddlcia.interrupted:
         $ ddlcia_result = ddlcia.run(ddlcia.send, (ddlcia_input, ddlcia_cloud, ddlcia_dest, ddlcia.snapshot()), 67)
     if ddlcia_result and ddlcia_result[1] and not ddlcia.interrupted:
-        $ ddlcia.adjust(ddlcia_input, ddlcia_info["demo"])
+        $ ddlcia.adjust(ddlcia_input, ddlcia_info["demo"], not ddlcia_result[2])
     $ ddlcia_input = ""
     if ddlcia_result is None and not ddlcia.interrupted:
         m 1eka "[ddlcia.txt_fail]"
@@ -380,15 +425,111 @@ label ddlcia_write:
 screen ddlcia_interrupt():
     zorder 199
     key "K_F8" action Function(ddlcia.interrupt)
-    textbutton ddlcia.tr("interrupt"):
-        xalign 0.98
-        yalign 0.04
-        padding (16, 9)
-        background "#432b48ed"
-        hover_background "#873f69"
-        text_color "#ffffff"
-        text_size 22
-        action Function(ddlcia.interrupt)
+
+screen ddlcia_input(prompt):
+    modal True
+    zorder 150
+    $ ddlcia_name = ddlcia.player_name()
+
+    add Solid("#160a12d2")
+
+    frame:
+        style "ddlcia_panel"
+        xalign 0.5
+        yalign 0.54
+        xsize 980
+        ysize 332
+        padding (38, 26)
+
+        vbox:
+            spacing 12
+            xfill True
+            yalign 0.5
+
+            fixed:
+                xfill True
+                ysize 38
+                text ddlcia.tr("freeChat") style "ddlcia_title" xalign 0.0 yalign 0.5
+                text ddlcia.tr("hint") style "ddlcia_hint" xalign 1.0 yalign 0.5
+
+            text prompt style "ddlcia_prompt"
+
+            frame:
+                style "ddlcia_field"
+                xfill True
+                ysize 86
+                padding (24, 14)
+
+                hbox:
+                    spacing 10
+                    xfill True
+                    yalign 0.5
+                    text (ddlcia_name + u":") style "ddlcia_name" yalign 0.5
+                    input id "input" style "ddlcia_text" yalign 0.5
+
+            null height 4
+
+            hbox:
+                spacing 14
+                xalign 0.5
+                textbutton ddlcia.tr("btnMemory") action Return("/memoria") style "ddlcia_button"
+                textbutton ddlcia.tr("btnConfig") action Return("/config") style "ddlcia_button"
+                textbutton ddlcia.tr("btnExit") action Return("/sair") style "ddlcia_button"
+
+    key "K_ESCAPE" action Return("/sair")
+
+style ddlcia_panel is default:
+    background Frame("Submods/ConversaLivre/ui/panel.png", 22, 22, tile=True)
+
+style ddlcia_field is default:
+    background Frame("Submods/ConversaLivre/ui/field.png", 22, 22)
+
+style ddlcia_title is default:
+    font gui.interface_font
+    size 30
+    color "#7d1b47"
+    bold True
+
+style ddlcia_hint is default:
+    font gui.interface_font
+    size 16
+    color "#8a3f66"
+
+style ddlcia_prompt is default:
+    font gui.interface_font
+    size 19
+    color "#5c1b37"
+    xmaximum 900
+
+style ddlcia_name is default:
+    font gui.default_font
+    size 24
+    color "#9c1d57"
+    bold True
+
+style ddlcia_text is default:
+    font gui.default_font
+    size 24
+    color "#3a0f22"
+    caret "input_caret"
+    xmaximum 620
+    yalign 0.5
+
+style ddlcia_button is button:
+    background Frame("Submods/ConversaLivre/ui/button.png", 22, 22)
+    hover_background Frame("Submods/ConversaLivre/ui/button_hover.png", 22, 22)
+    xsize 216
+    ysize 50
+    padding (12, 6)
+
+style ddlcia_button_text is button_text:
+    font gui.interface_font
+    size 20
+    color "#3d1c2d"
+    hover_color "#7d1b47"
+    xalign 0.5
+    yalign 0.5
+    outlines []
 
 label ddlcia_settings:
     $ ddlcia_mode = ddlcia.tr("demo") if ddlcia_info["demo"] else ddlcia.tr("real")

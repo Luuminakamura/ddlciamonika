@@ -1,0 +1,7 @@
+build/
+.gradle/
+local.properties
+src/main/assets/
+src/main/python/
+*.jks
+*.keystore

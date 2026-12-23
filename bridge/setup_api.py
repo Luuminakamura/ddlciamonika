@@ -16,9 +16,9 @@ else:
 
 
 def settings(choice, key):
-    provider = {"1": "gemini", "2": "openai-compat", "3": "grok"}[choice]
+    provider = {"1": "gemini", "2": "openai-compat", "3": "grok", "4": "aionlabs"}[choice]
     key = key.strip().strip("\ufeff\u200b").strip()
-    key = re.sub(r"^(?:(?:XAI|OPENAI|GEMINI|GOOGLE)_API_KEY\s*=\s*|(?:Authorization:\s*)?Bearer\s+)", "", key, flags=re.I).strip()
+    key = re.sub(r"^(?:(?:XAI|OPENAI|GEMINI|GOOGLE|AIONLABS|AION_LABS)_API_KEY\s*=\s*|(?:Authorization:\s*)?Bearer\s+)", "", key, flags=re.I).strip()
     if len(key) >= 2 and key[0] in ("'", '"') and key[-1] == key[0]:
         key = key[1:-1].strip()
     if not key:
@@ -43,7 +43,7 @@ def dialog(root, path):
     ttk.Label(box, text=tr("choose"), font=("Segoe UI", 12, "bold")).pack(anchor="w")
     row = ttk.Frame(box)
     row.pack(anchor="w", pady=10)
-    for name, value in (("Gemini", "1"), ("OpenAI", "2"), ("Grok (xAI)", "3")):
+    for name, value in (("Gemini", "1"), ("OpenAI", "2"), ("Grok (xAI)", "3"), ("Aion Labs", "4")):
         ttk.Radiobutton(row, text=name, variable=provider, value=value).pack(side="left", padx=5)
     ttk.Label(box, text=tr("key")).pack(anchor="w")
     row = ttk.Frame(box)

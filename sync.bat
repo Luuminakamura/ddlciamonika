@@ -12,4 +12,7 @@ copy /Y "%~dp0submod\ConversaLivre\texts.json" "%DEST%\texts.json" >nul
 if errorlevel 1 exit /b 1
 copy /Y "%~dp0submod\ConversaLivre\conversa_livre.rpy" "%DEST%\conversa_livre.rpy" >nul
 if errorlevel 1 exit /b 1
+if not exist "%DEST%\ui" mkdir "%DEST%\ui"
+copy /Y "%~dp0submod\ConversaLivre\ui\*.png" "%DEST%\ui\" >nul
+if errorlevel 1 exit /b 1
 echo Conversa Livre instalado em "%DEST%".
