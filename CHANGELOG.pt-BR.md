@@ -1,4 +1,20 @@
+# 0.2.6 — Windows + Android Beta 2
+
+Conversa, ajustes, comandos e pacote Windows em espanhol. Respostas em várias caixas com expressões individuais. O Android salva a chave e inclui orientações sobre a bateria.
+
+
+
+Use **Anexar texto** no chat do PC ou no app Android com a ponte ligada. Confira a prévia e digite `/ler` no jogo. Faça perguntas sobre TXT, MD, CSV ou JSON em UTF-8 até 12 KiB. Cada pergunta reenvia o texto ao provedor e pode gerar custos. Evite dados privados. O anexo vale por 30 minutos. `/remover` ou `/sair` encerra a leitura. Essas trocas ficam fora da memória permanente da ponte.
+
+Em `/config`, ative **Convites da IA** para receber perguntas nas conversas aleatórias do MAS (afeto normal ou superior, intervalo mínimo de 45 minutos, pode consumir créditos). Use **Ver atualizações** para baixar. Feche o jogo e a ponte antes de extrair o ZIP na pasta do jogo. No Android, instale o APK por cima e toque em **Reinstalar no MASL**.
+
+
 # 0.2.4 — Windows + Android Beta 3
+
+## 0.2.5 · 2026-12-26
+
+O diálogo acompanha o assunto sem quantidade fixa de caixas. Expressões repetidas variam entre cliques. O padrão passou para 1.536 tokens, com até 4.096 caracteres de fala. Respostas longas podem custar mais. O Android guarda chaves criptografadas e modelos por provedor e orienta sobre bateria.
+
 
 - Corrigido o nome do jogador aparecendo como marcador, tipo "(player)", nas falas da Monika; o nome real agora vai junto dos dados do jogo e marcadores soltos são substituídos.
 - Removida a caixa roxa de Interromper (F8) da tela; o F8 continua interrompendo a espera ou a resposta, e a caixa de entrada agora mostra uma dica curta.

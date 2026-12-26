@@ -1,8 +1,17 @@
-# Conversa Livre 0.2.4
+# Conversa Livre 0.2.6
 
-[Download v0.2.4 for Windows](https://github.com/Luuminakamura/ddlciamonika/releases/download/v0.2.4/ConversaLivre-v0.2.4.zip) · [Português (BR)](README.pt-BR.md)
+[Español](README.es.md) · `ConversaLivre-ES-v0.2.6.zip`
 
-[Android Beta 3 APK](https://github.com/Luuminakamura/ddlciamonika/releases/download/v0.2.4/ConversaLivre-Android-v0.2.4-beta3-release.apk) · [MASL 3.0.2](https://github.com/New-Traduction-Club/MonikaAfterStory-Android-port/releases/tag/V3.0.2)
+## 0.2.6
+
+Choose **Attach text** in PC chat or **Anexar texto** in the Android app with the bridge running. Check the preview and type `/read` in chat. Ask questions about UTF-8 TXT, MD, CSV or JSON up to 12 KiB. Each question resends the text to your provider and may cost extra. Avoid private data. Attachments expire after 30 minutes. Use `/detach` or `/exit` to stop. The bridge excludes these exchanges from permanent memory.
+
+Enable **Spontaneous AI chats** in `/config` for optional questions during MAS random chatter (normal affection or above, at least 45 minutes apart, may consume credits). Use **Check for updates** to download. Close the game and bridge before extracting the ZIP into your game folder. On Android install the APK over the old app and tap **Reinstalar no MASL**.
+
+
+Dialogue follows the topic without a fixed box count. Repeated expressions vary between clicks. The default budget is 1,536 tokens, with up to 4,096 dialogue characters. Longer replies may cost more. Android saves encrypted keys and model choices per provider and includes battery instructions.
+
+[MASL 3.0.2](https://github.com/New-Traduction-Club/MonikaAfterStory-Android-port/releases/tag/V3.0.2)
 Companion app for 64-bit Android 8+. Not yet tested on a phone. [Installation](android/README.md) · [Changelog](CHANGELOG.md)
 
 ## Windows

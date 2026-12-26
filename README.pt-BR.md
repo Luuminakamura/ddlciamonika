@@ -1,8 +1,17 @@
-# Conversa Livre 0.2.4
+# Conversa Livre 0.2.6
 
-[Baixar v0.2.4 para Windows](https://github.com/Luuminakamura/ddlciamonika/releases/download/v0.2.4/ConversaLivre-PT-BR-v0.2.4.zip) · [English](README.md)
+[Español](README.es.md) · `ConversaLivre-ES-v0.2.6.zip`
 
-[Android Beta 3 APK](https://github.com/Luuminakamura/ddlciamonika/releases/download/v0.2.4/ConversaLivre-Android-v0.2.4-beta3-release.apk) · [MASL 3.0.2](https://github.com/New-Traduction-Club/MonikaAfterStory-Android-port/releases/tag/V3.0.2)
+## 0.2.6
+
+Use **Anexar texto** no chat do PC ou no app Android com a ponte ligada. Confira a prévia e digite `/ler` no jogo. Faça perguntas sobre TXT, MD, CSV ou JSON em UTF-8 até 12 KiB. Cada pergunta reenvia o texto ao provedor e pode gerar custos. Evite dados privados. O anexo vale por 30 minutos. `/remover` ou `/sair` encerra a leitura. Essas trocas ficam fora da memória permanente da ponte.
+
+Em `/config`, ative **Convites da IA** para receber perguntas nas conversas aleatórias do MAS (afeto normal ou superior, intervalo mínimo de 45 minutos, pode consumir créditos). Use **Ver atualizações** para baixar. Feche o jogo e a ponte antes de extrair o ZIP na pasta do jogo. No Android, instale o APK por cima e toque em **Reinstalar no MASL**.
+
+
+O diálogo acompanha o assunto sem quantidade fixa de caixas. Expressões repetidas variam entre cliques. O padrão passou para 1.536 tokens, com até 4.096 caracteres de fala. Respostas longas podem custar mais. O Android guarda chaves criptografadas e modelos por provedor e orienta sobre bateria.
+
+[MASL 3.0.2](https://github.com/New-Traduction-Club/MonikaAfterStory-Android-port/releases/tag/V3.0.2)
 Aplicativo auxiliar para Android 8+ de 64 bits. Ainda sem teste em celular. [Instalação](android/README.md) · [Histórico](CHANGELOG.pt-BR.md)
 
 ## Windows

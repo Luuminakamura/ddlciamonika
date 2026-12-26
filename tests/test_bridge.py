@@ -44,6 +44,40 @@ class Tests(unittest.TestCase):
         finally:
             conn.close()
 
+    def test_attachment(self):
+        self.assertEqual(self.request(dict(acao='stage',name='config.json',text='abc'))[0],400)
+        self.assertEqual(self.request(dict(acao='stage',name='a.txt',text='a'*12289))[0],400)
+        self.request(dict(acao='stage',name='a.md',text='unique_document'))
+        token=self.request(dict(acao='anexo'))[1]['id']
+        data=dict(mensagem='oi',destino=app.identity(self.http.cfg),anexo=token)
+        self.assertEqual(self.request(data)[0],200)
+        self.assertIn(b'unique_document',self.fetch.call_args.args[0].data)
+        self.assertEqual(self.request(dict(data,convite=True))[0],400)
+        self.request(dict(mensagem='oi',convite=True))
+        self.assertNotIn(b'unique_document',self.fetch.call_args.args[0].data)
+        self.assertIn('Puxe assunto',str(json.loads(self.fetch.call_args.args[0].data)))
+        self.request(dict(acao='descartar'))
+        self.assertEqual(self.request(data)[0],400)
+
+    def test_release(self):
+        with patch.object(app,'build_opener') as opener:
+            read=opener.return_value.open.return_value.__enter__.return_value.read
+            names=['ConversaLivre-'+prefix+'v0.2.7.zip' for prefix in ('','PT-BR-','ES-')]+['ConversaLivre-Android-v0.2.7-beta1-release.apk']
+            read.return_value=json.dumps(dict(tag_name='v0.2.7',assets=[dict(name=n) for n in names]))
+            for i,(mobile,lang) in enumerate([(False,'en'),(False,'pt-BR'),(False,'es'),(True,'en')]):
+                self.assertTrue(app.check_update(mobile,lang).endswith('/'+names[i]))
+            read.return_value=json.dumps(dict(tag_name='v0.2.4',assets=[]))
+            self.assertFalse(app.check_update(False,'en'))
+
+    def test_spanish(self):
+        for mode in ("es", "auto"):
+            self.fetch.return_value = completion("¡Hola! ¿Cómo estás?")
+            status, data = self.request(dict(idioma=mode, mensagem="Hola, ¿cómo estás?"))
+            self.assertEqual(data["texto"], "¡Hola! ¿Cómo estás?")
+            self.assertIn("en español", str(json.loads(self.fetch.call_args.args[0].data)))
+            self.assertIn("confianza", self.request(dict(idioma=mode, mensagem="Quiero hacerme daño"))[1]["texto"])
+        self.assertEqual(app.rel.policy("UPSET", "¿Me das un beso?")[0], "recusa")
+
     def test_status_local(self):
         self.assertEqual(self.http.server_address[0], "127.0.0.1")
         self.assertEqual(self.request(), (200, {"provider": "ollama", "cloud": False, "model": "llama3.2"}))
@@ -58,7 +92,7 @@ class Tests(unittest.TestCase):
         data = json.loads(req.data)
         self.assertEqual(data["messages"][1:-1], history[-10:])
         self.assertIn("pt-BR", data["messages"][0]["content"])
-        self.assertEqual((timeout, data["max_tokens"]), (25, 512))
+        self.assertEqual((timeout, data["max_tokens"]), (25, 1536))
         self.assertNotIn("Authorization", req.headers)
 
     def test_llamacpp(self):
@@ -103,7 +137,7 @@ class Tests(unittest.TestCase):
         payload = json.loads(req.data)
         self.assertEqual((payload["model"], payload["reasoning_effort"],
                           payload["response_format"], payload["max_tokens"]),
-                         ("grok-4.3", "none", {"type": "json_object"}, 512))
+                         ("grok-4.3", "none", {"type": "json_object"}, 1536))
         with self.assertRaises(app.Invalid):
             app.configure({"provider": "grok", "base_url": "https://example.org/v1"})
 
@@ -123,7 +157,7 @@ class Tests(unittest.TestCase):
         self.assertEqual(req.headers["Authorization"], "Bearer mock")
         payload = json.loads(req.data)
         self.assertEqual((payload["model"], payload["reasoning_effort"], payload["max_tokens"]),
-                         ("aion-labs/aion-3.0-mini", "none", 512))
+                         ("aion-labs/aion-3.0-mini", "none", 1536))
         self.assertNotIn("response_format", payload)
         for model in ("aion-labs/aion-3.5-mini", "aion-labs/aion-rp-llama-3.1-8b"):
             self.http.cfg = app.configure({"provider": "aionlabs", "model": model})
@@ -152,8 +186,8 @@ class Tests(unittest.TestCase):
         self.fetch.assert_not_called()
 
     def test_limits(self):
-        self.fetch.return_value = completion(json.dumps({"texto": "á" * 900, "expressao": "xxx"}))
-        self.assertEqual(self.request({"mensagem": "oi"}), (200, {"texto": "á" * 600, "expressao": "1eua"}))
+        self.fetch.return_value = completion(json.dumps({"texto": "á" * 5000, "expressao": "xxx"}))
+        self.assertEqual(self.request({"mensagem": "oi"}), (200, {"texto": "á" * 4096, "expressao": "1eua"}))
 
     def test_errors(self):
         for exc, status in [(TimeoutError(), 504), (URLError("private"), 502), (ValueError(), 502)]:
@@ -396,7 +430,8 @@ class Tests(unittest.TestCase):
         import re
         from pathlib import Path
         for key,pair in TEXTS.items():
-            self.assertEqual(set(pair),{"en","pt-BR"},key)
+            self.assertEqual(set(pair),{"en","pt-BR","es"},key)
+            self.assertEqual(re.findall("%[sd]",pair["en"]),re.findall("%[sd]",pair["es"]),key)
             self.assertTrue(all(v.strip() for v in pair.values()),key)
             self.assertEqual(re.findall("%[sd]",pair["en"]),re.findall("%[sd]",pair["pt-BR"]),key)
         for kind in ("romance","cold","favor","long"):
@@ -458,7 +493,7 @@ class Tests(unittest.TestCase):
     def test_gemini_boxes(self):
         raw = json.dumps({"falas":[{"texto":"Oi","expressao":"1hua"}]*7})
         data = {"candidates":[{"content":{"parts":[{"text":raw}]}}]}
-        self.assertEqual(len(app.decode(data,"gemini")["expressoes"]),5)
+        self.assertEqual(len(app.decode(data,"gemini")["expressoes"]),7)
 
     def test_no_extra_boxes_on_refusal(self):
         self.fetch.return_value = completion(json.dumps({"falas":["a","b"]}))

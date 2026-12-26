@@ -1,4 +1,20 @@
+# 0.2.6 — Windows + Android Beta 2
+
+Spanish chat, settings, commands and Windows package. Multi-box replies with individual expressions. Android saves the key and adds battery guidance.
+
+
+
+Choose **Attach text** in PC chat or **Anexar texto** in the Android app with the bridge running. Check the preview and type `/read` in chat. Ask questions about UTF-8 TXT, MD, CSV or JSON up to 12 KiB. Each question resends the text to your provider and may cost extra. Avoid private data. Attachments expire after 30 minutes. Use `/detach` or `/exit` to stop. The bridge excludes these exchanges from permanent memory.
+
+Enable **Spontaneous AI chats** in `/config` for optional questions during MAS random chatter (normal affection or above, at least 45 minutes apart, may consume credits). Use **Check for updates** to download. Close the game and bridge before extracting the ZIP into your game folder. On Android install the APK over the old app and tap **Reinstalar no MASL**.
+
+
 # 0.2.4 — Windows + Android Beta 3
+
+## 0.2.5 · 2026-12-26
+
+Dialogue follows the topic without a fixed box count. Repeated expressions vary between clicks. The default budget is 1,536 tokens, with up to 4,096 dialogue characters. Longer replies may cost more. Android saves encrypted keys and model choices per provider and includes battery instructions.
+
 
 - Fixed the player's name appearing as a placeholder like "(player)" in Monika's replies; the real name is now sent as game data and stray placeholders are replaced.
 - Removed the purple Stop reply (F8) box from the screen; F8 still interrupts waiting or replies, and the input box now shows a short hint.

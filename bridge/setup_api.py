@@ -29,7 +29,7 @@ def settings(choice, key):
         raise ValueError(tr("invalid"))
     if len(key) > 4096:
         raise ValueError(tr("length"))
-    return dict(provider=provider, api_key=key, quick=True, max_tokens=512)
+    return dict(provider=provider, api_key=key, quick=True, max_tokens=1536)
 
 
 def dialog(root, path):
@@ -94,8 +94,8 @@ def main():
         for child in root.winfo_children():
             child.destroy()
         dialog(root, server.ROOT / "config.json")
-        ttk.Button(root, text=tr("language"), command=lambda: render("pt-BR" if lang=="en" else "en")).pack(pady=6)
-    render("pt-BR" if "pt-BR" in sys.argv else "en")
+        ttk.Button(root, text=tr("language"), command=lambda: render({"en":"pt-BR", "pt-BR":"es", "es":"en"}[lang])).pack(pady=6)
+    render("es" if "es" in sys.argv else "pt-BR" if "pt-BR" in sys.argv else "en")
     root.mainloop()
     root.destroy()
     if not getattr(root, "saved", False):
@@ -114,3 +114,45 @@ if __name__ == "__main__":
         sys.exit(1)
     except OSError:
         raise SystemExit(tr("write"))
+
+
+def attach():
+    import http.client, json
+    from tkinter import filedialog, scrolledtext
+    select('es' if 'es' in sys.argv else 'pt-BR' if 'pt-BR' in sys.argv else 'en')
+    root = tk.Tk()
+    root.withdraw()
+    path = filedialog.askopenfilename(parent=root, filetypes=[(tr('fileBtn'), '*.txt *.md *.csv *.json')])
+    if not path:
+        root.destroy()
+        return
+    name = server.Path(path).name
+    try:
+        with open(path, 'rb') as stream:
+            text = server.validate_document(name, stream.read(12289))
+    except (OSError, ValueError):
+        messagebox.showerror(tr('fileBtn'), tr('fileBad'), parent=root)
+        root.destroy()
+        return
+    root.title(name)
+    root.deiconify()
+    tk.Label(root,text=tr('preview'),wraplength=540).pack(pady=10)
+    box = scrolledtext.ScrolledText(root, width=70,height=18,wrap='word')
+    box.insert('1.0', text)
+    box.configure(state='disabled')
+    box.pack()
+    def confirm():
+        conn = http.client.HTTPConnection('127.0.0.1',8765,timeout=4)
+        try:
+            payload = json.dumps(dict(acao='stage',name=name,text=text),ensure_ascii=False).encode()
+            conn.request('POST','/chat',payload,{'Content-Type':'application/json'})
+            if conn.getresponse().status != 200:
+                raise ValueError()
+            messagebox.showinfo(tr('fileBtn'),tr('staged'),parent=root)
+            root.destroy()
+        except (OSError, http.client.HTTPException, ValueError):
+            messagebox.showerror(tr('fileBtn'),tr('offline'),parent=root)
+        finally:
+            conn.close()
+    ttk.Button(root,text=tr('fileBtn'),command=confirm).pack(pady=10)
+    root.mainloop()

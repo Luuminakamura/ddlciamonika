@@ -63,7 +63,7 @@ def configure(data):
                model=field(data.get("model", model), 120),
                language=field(data.get("language", "en"), 40))
     for name, default, low, high in [
-        ("max_tokens", 512, 32, 1024), ("timeout", 25, 1, 60), ("port", 8765, 1024, 65535)
+        ("max_tokens", 1536, 32, 4096), ("timeout", 25, 1, 60), ("port", 8765, 1024, 65535)
     ]:
         value = data.get(name, default)
         if type(value) is not int or not low <= value <= high:
@@ -156,12 +156,14 @@ def decode(data, provider):
         if raw.startswith("json"):
             raw = raw[4:].strip()
     result = json.loads(raw) if raw.startswith(("{", "[")) else {"texto": raw}
+    if not isinstance(result, (list, dict)):
+        raise ValueError()
     items = result if isinstance(result, list) else result.get("falas", [result])
     if not isinstance(items, list):
         raise ValueError()
     lines, codes = [], []
-    remaining = 600
-    for item in items[:5]:
+    remaining = 4096
+    for item in items:
         if isinstance(item, str):
             item = {"texto": item}
         if not isinstance(item, dict) or not isinstance(item.get("texto"), str):
@@ -171,7 +173,7 @@ def decode(data, provider):
         code = item.get("expressao")
         for paragraph in text.splitlines():
             line = paragraph.strip()
-            if not line or remaining <= 0 or len(lines) >= 5:
+            if not line or remaining <= 0:
                 continue
             lines.append(line[:remaining])
             codes.append(code if code in EXPRESSIONS else "1eua")
@@ -222,6 +224,50 @@ def remember(previous, turns):
     return {"resumo": "\n".join(notes[-10:]), "historico": turns[-10:]}
 
 
+REPO = 'Luuminakamura/ddlciamonika'
+
+
+def check_update(mobile, language):
+    import re
+    api = 'https://api.github.com/repos/' + REPO + '/releases/latest'
+    with build_opener(ProxyHandler({})).open(api, timeout=6) as response:
+        release = json.loads(response.read(524288))
+    tag = release['tag_name']
+    if not re.fullmatch(r'v\d+\.\d+\.\d+', tag):
+        raise Invalid()
+    version = tuple(map(int, tag[1:].split('.')))
+    prefix = 'ConversaLivre-' + ('Android-' if mobile else 'ES-' if language == 'es' else 'PT-BR-' if language == 'pt-BR' else '')
+    suffix = r'(?:-beta(\d+))?-release\.apk' if mobile else r'\.zip'
+    candidates = []
+    for asset in release['assets']:
+        name = asset['name']
+        match = re.fullmatch(re.escape(prefix + tag) + suffix, name)
+        if match:
+            beta = int(match.group(1) or 999999) if mobile else 0
+            if version + (beta,) > (0, 2, 6, 2 if mobile else 0):
+                candidates.append((beta, name))
+    if not candidates:
+        if version > (0, 2, 6):
+            raise Invalid()
+        return ''
+    return 'https://github.com/%s/releases/download/%s/%s' % (REPO, tag, max(candidates)[1])
+
+
+def validate_document(name, raw):
+    import re
+    if not isinstance(name, str) or Path(name).name.lower() in ('config.json','cl_pair.txt') or Path(name).suffix.lower() not in ('.txt','.md','.json','.csv') or len(raw)>12288:
+        raise Invalid()
+    text = raw.decode('utf-8-sig').strip()
+    if not text or re.search(r'[\x00-\x08\x0b-\x1f]|(?:AIza|sk-|xai-|Bearer )\S{10,}',text.replace('\r',''),re.I):
+        raise Invalid()
+    return text
+
+
+def stage(server, name, raw):
+    import uuid, time
+    server.attachment = (uuid.uuid4().hex, validate_document(name, raw), time.monotonic()+1800)
+
+
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, *args):
         pass  # Não registrar mensagens, URLs ou credenciais.
@@ -265,10 +311,37 @@ class Handler(BaseHTTPRequestHandler):
                 raise Invalid()
             cfg = effective(self.server.cfg, body.get("opcoes"))
             language = body.get("idioma", cfg["language"])
-            if language not in ("en","pt-BR","auto"):
+            if language not in ("en","pt-BR","es","auto"):
                 raise Invalid()
             target = select(language, str(body.get("mensagem", "")))
             cfg = dict(cfg, language=language)
+            action = body.get('acao')
+            if action == 'update':
+                try:
+                    url = check_update(self.server.server_port == 18766, target)
+                    return self.reply(200, {'ok':True, 'url':url})
+                except Exception:
+                    return self.reply(200, {'ok':False})
+            if action == 'stage' and self.server.server_port != 18766:
+                text = body.get('text')
+                if not isinstance(text,str):
+                    raise Invalid()
+                stage(self.server, body.get('name'), text.encode())
+                return self.reply(200, {'ok':True})
+            import time
+            doc = self.server.attachment
+            if doc and time.monotonic() >= doc[2]:
+                doc = None
+            if action == 'anexo':
+                return self.reply(200, {'ok':bool(doc and not self.server.demo), 'id':doc[0] if doc else ''})
+            if action in ('descartar', 'apagar'):
+                self.server.attachment = None
+                if action == 'descartar':
+                    return self.reply(200, {'ok':True})
+            attached = body.get('anexo')
+            invite = body.get('convite') is True
+            if attached and (invite or not doc or attached != doc[0] or body.get('destino') != identity(cfg)):
+                return self.reply(400, {'erro':'anexo'})
             if body.get("acao") == "config":
                 info = {k: cfg[k] for k in PUBLIC}
                 info.update(cloud=cfg["cloud"], destino=identity(cfg), demo=self.server.demo)
@@ -332,12 +405,17 @@ class Handler(BaseHTTPRequestHandler):
             record = records.get(key, {})
             summary = record.get("resumo", "")
             turns = (record.get("historico", []) + turns)[-11:]
-            context = list(turns)
+            context = [dict(t, content=t["content"][:1000]) for t in turns]
             if summary:
                 context[0] = dict(context[0], content=tr("summary") +
                                   summary[:1500] +  "\n" + tr("message") + context[0]["content"])
             msg = turns[-1]["content"]
             extra, mode, _ = rel.instruction(state, body.get("contexto",""), record, msg)
+            if attached:
+                extra += ' ' + tr('docRule')
+                context[-1] = dict(context[-1], content=context[-1]['content'] + '\n' + json.dumps({'document':doc[1]},ensure_ascii=False))
+            if invite:
+                extra += ' ' + tr('inviteRule')
             req = provider_request(cfg, context, extra)
             output = decode(fetch(req, cfg["timeout"]), cfg["provider"])
             if rel.wrong_language(output["texto"], target):
@@ -358,9 +436,11 @@ class Handler(BaseHTTPRequestHandler):
                     output = {"texto": fallback, "expressao": "1ekc"}
             if mode:
                 output["recusa"] = True
-            if path:
+            if path and not attached:
+                if invite:
+                    turns = turns[:-1]
                 record.update(remember(summary, turns + [{"role": "assistant", "content": output["texto"]}]))
-                if not mode:
+                if not mode and not invite:
                     rel.annotate(record, msg)
                 record["ultima"] = datetime.date.today().isoformat()
                 record["turnos"] = record.get("turnos", 0) + 1
@@ -384,6 +464,7 @@ class Handler(BaseHTTPRequestHandler):
 
 def make_server(cfg, port=None, memory=None, demo=False):
     server = ThreadingHTTPServer(("127.0.0.1", cfg["port"] if port is None else port), Handler)
+    server.attachment = None
     server.cfg = cfg
     server.memory = memory
     server.demo = demo
@@ -395,7 +476,7 @@ def make_server(cfg, port=None, memory=None, demo=False):
 
 def main():
     import sys
-    select("pt-BR" if "pt-BR" in sys.argv else "en")
+    select("es" if "es" in sys.argv else "pt-BR" if "pt-BR" in sys.argv else "en")
     path = ROOT / "config.json"
     try:
         cfg = configure(json.loads(path.read_text(encoding="utf-8-sig")) if path.exists() else {})

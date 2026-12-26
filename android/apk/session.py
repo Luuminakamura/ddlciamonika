@@ -27,3 +27,9 @@ def stop():
         http.shutdown()
         http.server_close()
         http = None
+
+
+def attach(name, text):
+    if http is None:
+        raise ValueError()
+    server.stage(http, name, text.encode())

@@ -18,7 +18,7 @@ init -991 python in ddlcia:
 
     def ui_lang():
         code = lang()
-        return code if code in ("en", "pt-BR") else DEFAULT_LANG
+        return code if code in ("en", "pt-BR", "es") else DEFAULT_LANG
 
     def tr(key):
         return texts[key][ui_lang()]
@@ -62,7 +62,7 @@ init -990 python:
     store.mas_submod_utils.Submod(
         author="Luuminakamura",
         name="Conversa Livre",
-        version="0.2.4",
+        version="0.2.6",
         description=ddlcia.tr("desc"),
         settings_pane="ddlcia_panel"
     )
@@ -129,14 +129,14 @@ init 10 python in ddlcia:
 
     def request(method, route, payload=None):
         if payload is not None:
-            payload["idioma"] = lang()
+            payload.setdefault("idioma", lang())
         conn = httplib.HTTPConnection("127.0.0.1", PORT, timeout=3 if method == "GET" else 65)
         try:
             body = json.dumps(payload, ensure_ascii=True) if payload is not None else None
             conn.request(method, route, body, {"Content-Type": "application/json", "X-CL-Code": pairing})
             response = conn.getresponse()
-            raw = response.read(16385)
-            if len(raw) > 16384:
+            raw = response.read(65537)
+            if len(raw) > 65536:
                 return None
             data = json.loads(raw.decode("utf-8"))
             if response.status != 200:
@@ -227,7 +227,7 @@ init 10 python in ddlcia:
 
     def goodbye(text):
         import re
-        return bool(re.match(u"^(?:adeus|goodbye)(?:[ ,!….-]+(?:monika|mônica|monica))?[ .!…]*$", text.strip().lower()))
+        return bool(re.match(u"^(?:adeus|goodbye|adi[oó]s)(?:[ ,!….-]+(?:monika|mônica|monica))?[ .!…]*$", text.strip().lower()))
 
     def safe(text):
         return text.replace("{", "(").replace("}", ")").replace("[", "(").replace("]", ")")
@@ -257,19 +257,25 @@ init 10 python in ddlcia:
         result = []
         if not isinstance(codes, list):
             codes = []
-        for index, paragraph in enumerate(text[:600].splitlines()):
+        for index, paragraph in enumerate(text[:4096].splitlines()):
             code = codes[index] if index < len(codes) else default
             if code not in CODES:
                 code = "1eua"
             clean = fill_name(safe(u" ".join(paragraph.split())))
             for part in textwrap.wrap(clean, width=165, break_on_hyphens=False):
-                result.append((part, code))
+                face = code
+                if result and result[-1][1] == code:
+                    face = {'1hua':'1eub','1eub':'1hua','1hub':'1hua','1ekc':'1dkc',
+                            '1dkc':'1ekc','1esc':'1ekc','1ekbsa':'1rksdla','1tuu':'1hua',
+                            '1hksdlb':'1rksdla','1rksdla':'1eka','1eka':'1eua',
+                            '1wud':'1euc','1euc':'1eua'}.get(code,'1euc' if part.endswith('?') else '1eka')
+                result.append((part, face))
         return result
 
     def send(message, consent, destination=None, game=None):
         try:
             data = request("POST", "/chat", dict(game or {}, **{
-                "mensagem": message, "historico": [], "consentimento": consent, "destino": destination,
+                "anexo": attachment, "convite": inviting, "mensagem": message, "historico": [], "consentimento": consent, "destino": destination,
                 "opcoes": store.persistent._ddlcia_options
             }))
             text = data["texto"]
@@ -282,9 +288,22 @@ init 10 python in ddlcia:
         except Exception:
             return None
 
+    attachment = ""
+    inviting = False
+
+    def schedule_invite():
+        p = store.persistent
+        if (p._ddlcia_invites and p._ddlcia_intro and not p.event_list and
+                store.mas_isMoniNormal(higher=True) and not store.mas_globals.in_idle_mode and
+                time.time() >= p._ddlcia_next_invite):
+            p._ddlcia_next_invite = time.time() + 2700
+            store.MASEventList.push("ddlcia_invite", skipeval=True)
+
+    store.mas_submod_utils.registerFunction("pick_random_topic", schedule_invite)
+
     def control(action, options):
         try:
-            data = request("POST", "/chat", {"acao": action, "opcoes": options})
+            data = request("POST", "/chat", {"acao": action, "opcoes": options, "idioma": ui_lang()})
             if data and (data.get("ok") or "destino" in data):
                 return data
         except Exception:
@@ -325,6 +344,8 @@ init 10 python in ddlcia:
             return None
 
 default persistent._ddlcia_language = "pt-BR"
+default persistent._ddlcia_invites = False
+default persistent._ddlcia_next_invite = 0
 default persistent._ddlcia_intro = False
 default persistent._ddlcia_notice = False
 default persistent._ddlcia_changes = False
@@ -333,7 +354,24 @@ default persistent._ddlcia_budget = ("", 0)
 default persistent._ddlcia_options = None
 default persistent._ddlcia_consent = None
 
+label ddlcia_invite:
+    if not persistent._ddlcia_invites or not mas_isMoniNormal(higher=True):
+        return
+    $ ddlcia_info = ddlcia.run(ddlcia.control, ("config", persistent._ddlcia_options), 4)
+    if not ddlcia_info or ddlcia_info["demo"]:
+        return
+    $ ddlcia_cloud = ddlcia_info["cloud"]
+    $ ddlcia_dest = ddlcia_info["destino"]
+    if ddlcia_cloud and persistent._ddlcia_consent != "mas1:" + ddlcia_dest:
+        return
+    $ ddlcia.inviting = True
+    $ ddlcia.attachment = ""
+    $ ddlcia_input = ddlcia.tr("invitePrompt") + player[:50]
+    jump ddlcia_reply
+
 label ddlcia_conversa_livre:
+    $ ddlcia.attachment = ""
+    $ ddlcia.inviting = False
     $ ddlcia.refresh()
     if not persistent._ddlcia_points_ready:
         $ persistent._ddlcia_changes = False
@@ -361,19 +399,42 @@ label ddlcia_conversa_livre:
 label ddlcia_write:
     $ ddlcia_input = mas_input(ddlcia.tr("input"), length=500, screen="ddlcia_input").strip()
     $ ddlcia_cmd = ddlcia_input.lower().split(None, 1)
+    if ddlcia_cmd and ddlcia_cmd[0] in ("/salir", "/olvidar", "/borrar", "/ajustes", "/archivo", "/leer", "/quitar"):
+        $ ddlcia_input = {"/salir":"/sair", "/olvidar":"/esquecer", "/borrar":"/apagar", "/ajustes":"/config", "/archivo":"/arquivo", "/leer":"/ler", "/quitar":"/remover"}[ddlcia_cmd[0]] + ddlcia_input[len(ddlcia_cmd[0]):]
     if ddlcia_cmd and ddlcia_cmd[0] in ("/memory", "/exit", "/reset", "/forget"):
         $ ddlcia_input = {"/memory":"/memoria", "/exit":"/sair", "/reset":"/apagar", "/forget":"/esquecer"}[ddlcia_cmd[0]] + ddlcia_input[len(ddlcia_cmd[0]):]
     $ ddlcia_cmd = None
     if not ddlcia_input or ddlcia_input.lower() == "/sair":
+        if ddlcia.attachment:
+            $ ddlcia.attachment = ""
+            $ ddlcia.run(ddlcia.control, ("descartar", persistent._ddlcia_options), 4)
         return
     if ddlcia.goodbye(ddlcia_input):
         $ ddlcia_input = ""
         $ mas_setEventPause(None)
         jump bye_goodbye
+    if ddlcia_input.lower() in ("/arquivo", "/file"):
+        $ ddlcia.attachment = ""
+        m 1eua "[ddlcia.txt_fileMobile]"
+        jump ddlcia_write
+    if ddlcia_input.lower() in ("/ler", "/read"):
+        $ ddlcia_doc = ddlcia.run(ddlcia.control, ("anexo", persistent._ddlcia_options), 4)
+        $ ddlcia.attachment = ddlcia_doc["id"] if ddlcia_doc else ""
+        if ddlcia.attachment:
+            m 1eua "[ddlcia.txt_activeDoc]"
+        else:
+            m 1eka "[ddlcia.txt_err_anexo]"
+        jump ddlcia_write
+    if ddlcia_input.lower() in ("/remover", "/detach"):
+        $ ddlcia.attachment = ""
+        $ ddlcia.run(ddlcia.control, ("descartar", persistent._ddlcia_options), 4)
+        m 1eua "[ddlcia.txt_detached]"
+        jump ddlcia_write
     if ddlcia_input.lower() == "/config":
         jump ddlcia_settings
 
     if ddlcia_input.lower() == "/apagar":
+        $ ddlcia.attachment = ""
         jump ddlcia_clear
     if ddlcia_input.lower() == "/memoria":
         $ ddlcia_page = 0
@@ -401,14 +462,19 @@ label ddlcia_write:
                 $ ddlcia_input = ""
                 jump ddlcia_write
 
+label ddlcia_reply:
     $ ddlcia.interrupted = False
     show screen ddlcia_interrupt
     $ ddlcia_result = None
     if not ddlcia.interrupted:
         $ ddlcia_result = ddlcia.run(ddlcia.send, (ddlcia_input, ddlcia_cloud, ddlcia_dest, ddlcia.snapshot()), 67)
-    if ddlcia_result and ddlcia_result[1] and not ddlcia.interrupted:
+    if not ddlcia.inviting and ddlcia_result and ddlcia_result[1] and not ddlcia.interrupted:
         $ ddlcia.adjust(ddlcia_input, ddlcia_info["demo"], not ddlcia_result[2])
     $ ddlcia_input = ""
+    if ddlcia.inviting and (not ddlcia_result or not ddlcia_result[1]):
+        hide screen ddlcia_interrupt
+        $ ddlcia.inviting = False
+        return
     if ddlcia_result is None and not ddlcia.interrupted:
         m 1eka "[ddlcia.txt_fail]"
     $ ddlcia_index = 0
@@ -445,6 +511,15 @@ label ddlcia_write:
         $ ddlcia_index += 1
     hide screen ddlcia_interrupt
     $ ddlcia_result = ddlcia_line = None
+    if ddlcia.inviting:
+        $ ddlcia.inviting = False
+        if ddlcia.interrupted:
+            return
+        menu:
+            "[ddlcia.txt_nowChat]":
+                jump ddlcia_write
+            "[ddlcia.txt_laterChat]":
+                return
     $ ddlcia.interrupted = False
     jump ddlcia_write
 
@@ -500,6 +575,7 @@ screen ddlcia_input(prompt):
                 spacing 14
                 xalign 0.5
                 textbutton ddlcia.tr("sendMobile") action Function(ddlcia.submit_mobile) style "ddlcia_button"
+                textbutton ddlcia.tr("fileBtn") action Return("/arquivo") style "ddlcia_button"
                 textbutton ddlcia.tr("btnMemory") action Return("/memoria") style "ddlcia_button"
                 textbutton ddlcia.tr("btnConfig") action Return("/config") style "ddlcia_button"
                 textbutton ddlcia.tr("btnExit") action Return("/sair") style "ddlcia_button"
@@ -546,7 +622,7 @@ style ddlcia_text is default:
 style ddlcia_button is button:
     background Frame("Submods/ConversaLivre/ui/button.png", 22, 22)
     hover_background Frame("Submods/ConversaLivre/ui/button_hover.png", 22, 22)
-    xsize 210
+    xsize 166
     ysize 50
     padding (12, 6)
 
@@ -564,12 +640,34 @@ label ddlcia_settings:
     $ ddlcia_desc = ("%(provider)s | %(model)s | %(max_tokens)s tokens | %(language)s" % ddlcia_info).replace("{", "(").replace("}", ")")
     menu:
         "[ddlcia_mode] — [ddlcia_desc]"
+        "[ddlcia.txt_invites]":
+            $ persistent._ddlcia_invites = not persistent._ddlcia_invites
+            if persistent._ddlcia_invites:
+                m 1hua "[ddlcia.txt_inviteOn]"
+            else:
+                m 1eua "[ddlcia.txt_inviteOff]"
+            jump ddlcia_settings
+        "[ddlcia.txt_checkNew]":
+            $ ddlcia_update = ddlcia.run(ddlcia.control, ("update", persistent._ddlcia_options), 9)
+            if ddlcia_update and not ddlcia_update.get("url"):
+                "[ddlcia.txt_currentBuild]"
+            elif ddlcia_update and ddlcia_update["url"].startswith("https://github.com/Luuminakamura/ddlciamonika/releases/download/"):
+                menu:
+                    "[ddlcia.txt_downloadNew]":
+                        $ renpy.run(OpenURL(ddlcia_update["url"]))
+                    "[ddlcia.txt_laterChat]":
+                        pass
+            else:
+                $ renpy.run(OpenURL("https://github.com/Luuminakamura/ddlciamonika/releases/latest"))
+            jump ddlcia_settings
         "[ddlcia.txt_language]":
             menu:
                 "[ddlcia.txt_en]":
                     $ ddlcia.choose("en")
                 "[ddlcia.txt_pt]":
                     $ ddlcia.choose("pt-BR")
+                "[ddlcia.txt_es]":
+                    $ ddlcia.choose("es")
                 "[ddlcia.txt_auto]":
                     $ ddlcia.choose("auto")
             jump ddlcia_conversa_livre
@@ -629,8 +727,10 @@ label ddlcia_recall:
 screen ddlcia_panel():
     vbox:
         spacing 5
+        textbutton ddlcia.tr("invites") action ToggleField(persistent, "_ddlcia_invites")
+        textbutton ddlcia.tr("releasePage") action OpenURL("https://github.com/Luuminakamura/ddlciamonika/releases/latest")
         text ddlcia.tr("language")
-        for code, key in (("en", "en"), ("pt-BR", "pt"), ("auto", "auto")):
+        for code, key in (("en", "en"), ("pt-BR", "pt"), ("es", "es"), ("auto", "auto")):
             textbutton ddlcia.tr(key) action Function(ddlcia.choose, code) selected (ddlcia.lang() == code)
         text ddlcia.tr("mobileHelp")
         textbutton ddlcia.tr("unlink") action SetField(ddlcia, "pairing", "")

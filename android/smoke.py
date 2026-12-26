@@ -14,7 +14,7 @@ with mobile.start(cfg,offline,0) as h:
     pin=h.pin.decode()
     assert send({'acao':'config'})[0]==404
     assert send({'acao':'config'},pin)[1]['demo']
-    for lang in ['pt-BR','en']:
+    for lang in ['pt-BR','en','es']:
         status,v=send({'mensagem':'Oi','idioma':lang},pin)
         assert status==200 and len(v['expressoes'])==3,v
     assert send({'acao':'apagar'},pin)[0]==200
