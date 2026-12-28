@@ -1,5 +1,6 @@
 """Regras locais de conversa. Nenhuma escrita no save do MAS."""
 import datetime
+import json
 import re
 import unicodedata
 
@@ -31,6 +32,7 @@ def variant(reply, index):
 
 def policy(state, message):
     t = norm(message)
+    t = re.sub(r"\bme (?:matar de rir|cortar (?:o |meu )?cabelo)\b", " ", t)
     low = state in STATES[:3]
     if re.search(r"hacerme dano|lastimarme|hacerme mal|quitarme la vida|quiero morir|no quiero (?:seguir )?vivir|sin esperanza|no (?:me queda|hay) esperanza|hurt myself|harm myself|end my life|want to die|no hope|do not want to live|don.t want to live|self harm|me (?:machucar|cortar|ferir|matar)|suicid|tirar (?:a )?minha vida|quero morrer|nao quero (?:mais )?(?:viver|existir)|nao vale a pena viver|desistir de tudo|nao tem mais jeito|nao tenho mais motivo|sumir para sempre|me mutilar|sem esperanca|desesperanc|nao (?:vejo|tenho|ha) (?:mais )?(?:esperanca|saida)|nao aguento mais|acabar com (?:tudo|minha vida)|nada (?:mais )?faz sentido|self.harm|kill myself|hopeless", t):
         return "cuidado", tr("care")
@@ -52,27 +54,27 @@ REFUSAL_CODES = ("1ekc", "1eka", "1esc", "1dkc")
 def refusal_ok(text, language):
     """A recusa gerada pela IA precisa soar como recusa, não como concordância."""
     t = norm(text)
-    if language == "es":
-        return bool(re.search(r"\b(?:no|prefiero|necesito|espacio|otro dia|mas tarde|solo un rato|todavia me duele)\b", t))
-    if language == "pt-BR":
-        return bool(re.search(
-            r"\b(?:nao|nunca|sem|prefiro|preferia|melhor|devagar|distancia|espaco|calma|"
-            r"sinto muito|desculp\w*|perdao|deixa\w*|depois|outro dia|outra hora|"
-            r"nao quero|nao posso|nao me sinto|nao estou|nao vou|agora nao|ainda nao|"
-            r"vamos (?:so |apenas )?conversar|so conversar|conversar sobre outra coisa|"
-            r"mudar de assunto|pouco tempo|pouquinho|preciso|sozinha|sozinho|evitar|"
-            r"quieta|silencio)\b", t))
-    return bool(re.search(
-        r"\b(?:no|not|never|without|prefer|rather|better|slow|distance|space|calm|"
-        r"sorry|apolog\w*|leave|later|another (?:day|time)|some time|need|little while|"
-        r"don'?t|can'?t|won'?t|cannot|can not|not ready|not now|not today|"
-        r"just talk|change the subject|too hurt|hurt right now|quiet|silence)\b", t))
+    if re.search(r"\b(?:nao quero que voce (?:va embora|saia|me deixe)|no quiero que (?:te vayas|me dejes)|i (?:don'?t|do not) want you to (?:leave|go))\b", t):
+        return False
+    patterns = {
+        "pt-BR": r"melhor nao(?=[.!?, ]*$)|prefiro (?:ficar|estar) sozinh[ao]|nao (?:consigo|quero|posso|vou|estou pronta|me sinto pronta|me sinto confortavel)|agora nao|prefiro nao|ainda nao[.!]|preciso de um tempo|preciso de um pouco de distancia|preciso de espaco|outra hora",
+        "es": r"mejor no(?=[.!?, ]*$)|prefiero (?:quedarme|estar) sol[ao]|no (?:quiero|puedo|voy a|estoy lista)|ahora no|prefiero no|necesito espacio|otro dia",
+        "en": r"i'?d rather be alone|better not(?=[.!?, ]*$)|i (?:prefer to be alone|would rather be alone|cannot|can'?t|won'?t|don'?t want to|need (?:some )?space)|not (?:now|today|ready)|rather not|another time",
+    }
+    if re.search(r"\b(?:nao (?:posso esperar|vou recusar|consigo resistir)|i (?:can'?t wait|won'?t refuse)|no (?:puedo esperar|voy a negarme)|dizer nao|say no|decir que no|sin problemas?|por supuesto|claro|sim|sure|yes|of course|sem problemas?|nao (?:tem|ha) problema|no (?:hay )?problemas?|no worries)\b", t):
+        return False
+    return bool(re.fullmatch(r"(?:nao|no)[.!]*", t) or
+                re.search(r"\b(?:" + patterns[language] + r")\b", t))
 
 
 def annotate(record, message):
     today = datetime.date.today().isoformat()
     acts = record.get("atos", [])
     for kind, weight, pattern in ACTS:
+        if {"gosto":4,"promessa":8}.get(kind) in record.get("club",{}).get("disabled",[]):
+            continue
+        if {"apelido":"nickname","gosto":"likes"}.get(kind) in record.get("profile",{}):
+            continue
         if re.search(pattern, norm(message)):
             acts = [a for a in acts if norm(a["texto"]) != norm(message)
                     and not (kind == "apelido" and a["tipo"] == kind)]
@@ -101,14 +103,14 @@ def instruction(state, game, record, message):
     if state not in STATES[:3]:
         for act in facts:
             if act["tipo"] == "apelido":
-                prompt += tr("preference") + act["texto"] + ". "
+                prompt += tr("preference") + json.dumps(act["texto"],ensure_ascii=False) + ". "
     if asked or (turns and turns % 9 == 0) or away:
         ranked = sorted(facts, key=lambda a: (a.get("uso", -1), -a["peso"]))
         if asked:
-            prompt += tr("facts") + str([a["texto"] for a in ranked[:8]])
+            prompt += tr("facts") + json.dumps([a["texto"] for a in ranked[:8]],ensure_ascii=False)
         elif ranked and ranked[0].get("uso", -20) <= turns - 18:
             ranked[0]["uso"] = turns
-            prompt += tr("recall") + ranked[0]["texto"]
+            prompt += tr("recall") + json.dumps(ranked[0]["texto"],ensure_ascii=False)
     else:
         prompt += tr("nohint")
     if (turns and turns % 4 == 0) or away:
@@ -116,22 +118,61 @@ def instruction(state, game, record, message):
     return prompt, "", ""
 
 
-def forget(records, term):
-    word = norm(term)
-    word = {"nickname":"apelido","promise":"promessa","apology":"desculpa","disagreement":"briga","preference":"gosto"}.get(word,word)
+def forget(records, term, literal=False):
+    def normalized(value):
+        return " ".join("".join(c for c in unicodedata.normalize("NFKD",value.casefold())
+                                if not unicodedata.combining(c)).split())
+    word = normalized(term)
+    if not literal:
+        word = {"nickname":"apelido","promise":"promessa","apology":"desculpa","disagreement":"briga","preference":"gosto"}.get(word,word)
     if not word:
         raise ValueError()
+    contains = re.compile(r"(?<!\w)(?:" + re.escape(word) + "|" + re.escape(normalized(term)) + r")(?!\w)").search
     for rec in records.values():
-        deleted = {norm(a["texto"]) for a in rec.get("atos", []) if word in norm(a["texto"]+" "+a["tipo"])}
+        for field,kind in (("nickname","apelido"),("likes","gosto")):
+            if field in rec.get("profile",{}) and (word==kind or contains(normalized(rec["profile"][field]))):
+                rec["profile"][field]=""
+        club=rec.get("club",{})
+        if any(contains(normalized(club.get(k,""))) for k in ("subject","draft")):
+            club.update(event="",subject="",draft="")
+            club.pop("trail",None)
+        for key in ("letters","diary","poems"):
+            if key in club:
+                club[key]=[row for row in club[key] if not contains(normalized(row["body"])) and not contains(normalized(row["title"]))]
+        if any(contains(normalized(n["text"])) and n["star"] for n in club.get("notes",[])):
+            club.pop("importantDay",None)
+        if "notes" in club:
+            club["notes"]=[n for n in club["notes"] if not contains(normalized(n["text"]))]
+        sources = [row["question"] for row in rec.get("journal",[])
+                   if contains(normalized(row["question"])) or contains(normalized(row["answer"]))]
+        if sources:
+            rec["resumo"]=""
+        deleted = {normalized(text[:160]) for text in sources if text}
+        deleted.update(normalized(text) for text in sources if text)
+        kept = []
+        for act in rec.get("atos", []):
+            if normalized(act["texto"]) in deleted or contains(normalized(act["texto"])) or contains(normalized(act["tipo"])):
+                deleted.add(normalized(act["texto"]))
+            else:
+                kept.append(act)
+        rec["atos"] = kept
         def matches(text):
-            clean = norm(text)
-            return word in clean or any(clean.startswith(x) or x.startswith(clean) for x in deleted)
-        rec["atos"] = [a for a in rec.get("atos", []) if word not in norm(a["texto"]+" "+a["tipo"])]
+            clean = normalized(text)
+            return contains(clean) or clean in deleted
         rec["resumo"] = "\n".join(s for s in rec.get("resumo", "").splitlines() if not matches(s))
+        for collection in ("journal","album"):
+            if collection in rec:
+                rec[collection] = [row for row in rec[collection] if not (matches(row["question"]) or matches(row["answer"]))]
         history = rec.get("historico", [])
+        if any(matches(x["content"]) for x in history) or deleted or any(
+            matches(line) for line in rec.get("resumo","").splitlines()
+        ):
+            rec["resumo"] = ""
         rec["historico"] = [m for i in range(0, len(history), 2)
                             if all(not matches(x["content"]) for x in history[i:i+2])
                             for m in history[i:i+2]]
+        if "imported" in rec:
+            rec["imported"]=min(rec["imported"],len(rec["historico"]))
 
 
 def describe(rec):

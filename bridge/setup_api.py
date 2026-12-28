@@ -16,9 +16,9 @@ else:
 
 
 def settings(choice, key):
-    provider = {"1": "gemini", "2": "openai-compat", "3": "grok", "4": "aionlabs"}[choice]
+    provider = {"1": "gemini", "2": "openai-compat", "3": "grok", "4": "aionlabs", "5":"groq", "6":"openrouter"}[choice]
     key = key.strip().strip("\ufeff\u200b").strip()
-    key = re.sub(r"^(?:(?:XAI|OPENAI|GEMINI|GOOGLE|AIONLABS|AION_LABS)_API_KEY\s*=\s*|(?:Authorization:\s*)?Bearer\s+)", "", key, flags=re.I).strip()
+    key = re.sub(r"^(?:(?:GROQ|OPENROUTER|XAI|OPENAI|GEMINI|GOOGLE|AIONLABS|AION_LABS)_API_KEY\s*=\s*|(?:Authorization:\s*)?Bearer\s+)", "", key, flags=re.I).strip()
     if len(key) >= 2 and key[0] in ("'", '"') and key[-1] == key[0]:
         key = key[1:-1].strip()
     if not key:
@@ -43,7 +43,7 @@ def dialog(root, path):
     ttk.Label(box, text=tr("choose"), font=("Segoe UI", 12, "bold")).pack(anchor="w")
     row = ttk.Frame(box)
     row.pack(anchor="w", pady=10)
-    for name, value in (("Gemini", "1"), ("OpenAI", "2"), ("Grok (xAI)", "3"), ("Aion Labs", "4")):
+    for name, value in (("Gemini", "1"), ("OpenAI", "2"), ("Grok (xAI)", "3"), ("Aion Labs", "4"), ("Groq","5"), ("OpenRouter","6")):
         ttk.Radiobutton(row, text=name, variable=provider, value=value).pack(side="left", padx=5)
     ttk.Label(box, text=tr("key")).pack(anchor="w")
     row = ttk.Frame(box)
@@ -81,6 +81,18 @@ def dialog(root, path):
     ttk.Label(box, textvariable=note, wraplength=390).pack(anchor="w")
     ttk.Label(box, text=tr("notice")).pack(anchor="w", pady=14)
     ttk.Button(box, text=tr("start"), command=submit).pack(fill="x")
+    def backup():
+        try:
+            data=settings(provider.get(),secret.get())
+            if data["provider"] in server.reserve_keys(path) and not messagebox.askyesno(
+                    tr("reserveSetup"),tr("reserveReplace"),parent=root):
+                return
+            server.store_reserve(path,data)
+            secret.set("")
+            note.set(tr("reserveInstructions"))
+        except (ValueError,OSError):
+            note.set(tr("check"))
+    ttk.Button(box,text=tr("reserveSave"),command=backup).pack(fill="x")
     root.bind("<Return>", submit)
     root.protocol("WM_DELETE_WINDOW", root.quit)
     entry.focus_set()
@@ -117,42 +129,4 @@ if __name__ == "__main__":
 
 
 def attach():
-    import http.client, json
-    from tkinter import filedialog, scrolledtext
-    select('es' if 'es' in sys.argv else 'pt-BR' if 'pt-BR' in sys.argv else 'en')
-    root = tk.Tk()
-    root.withdraw()
-    path = filedialog.askopenfilename(parent=root, filetypes=[(tr('fileBtn'), '*.txt *.md *.csv *.json')])
-    if not path:
-        root.destroy()
-        return
-    name = server.Path(path).name
-    try:
-        with open(path, 'rb') as stream:
-            text = server.validate_document(name, stream.read(12289))
-    except (OSError, ValueError):
-        messagebox.showerror(tr('fileBtn'), tr('fileBad'), parent=root)
-        root.destroy()
-        return
-    root.title(name)
-    root.deiconify()
-    tk.Label(root,text=tr('preview'),wraplength=540).pack(pady=10)
-    box = scrolledtext.ScrolledText(root, width=70,height=18,wrap='word')
-    box.insert('1.0', text)
-    box.configure(state='disabled')
-    box.pack()
-    def confirm():
-        conn = http.client.HTTPConnection('127.0.0.1',8765,timeout=4)
-        try:
-            payload = json.dumps(dict(acao='stage',name=name,text=text),ensure_ascii=False).encode()
-            conn.request('POST','/chat',payload,{'Content-Type':'application/json'})
-            if conn.getresponse().status != 200:
-                raise ValueError()
-            messagebox.showinfo(tr('fileBtn'),tr('staged'),parent=root)
-            root.destroy()
-        except (OSError, http.client.HTTPException, ValueError):
-            messagebox.showerror(tr('fileBtn'),tr('offline'),parent=root)
-        finally:
-            conn.close()
-    ttk.Button(root,text=tr('fileBtn'),command=confirm).pack(pady=10)
-    root.mainloop()
+    server.pc_attach()

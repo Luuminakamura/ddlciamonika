@@ -1,4 +1,6 @@
-# Conversa Livre 0.2.6 · Android Beta 2
+# Conversa Livre 0.3.3 · Android
+
+[0.3.3 · APK assinado / Signed APK / APK firmado](https://github.com/Luuminakamura/ddlciamonika/releases/tag/v0.3.3)
 
 [MASL 3.0.2 — New-Traduction-Club](https://github.com/New-Traduction-Club/MonikaAfterStory-Android-port/releases/tag/V3.0.2)
 
@@ -26,36 +28,8 @@ Requires 64-bit Android 8+ (ARM64 or x86_64), DDLC and MAS configured in MASL. B
 
 Enter your API key once in the companion app. It is saved encrypted per provider. Stop the bridge before removing it. On updates, reinstall the submod in MASL. If disconnected, check the app’s battery restrictions. Cloud providers receive messages and context and may charge you. AI can make mistakes. Use `/reset` to clear local memory. Keep `cl_pair.txt` private. The distribution signature differs from debug builds. Uninstalling clears the app’s local memory.
 
-## Build
+## Español
 
-With Python 3, JDK 17, Gradle 8.9 and Android SDK 35, run from the repository root. Sign the resulting release APK with your own key.
+**Android 8+ de 64 bits con MASL 3.0.2.** Instala el APK firmado sobre la versión compatible. Pulsa **Instalar no MASL** o **Reinstalar no MASL** y selecciona la carpeta `game`. Configura el proveedor o la demo, inicia el puente y deja la aplicación abierta. Introduce el código de ocho dígitos si se solicita. Si las firmas no coinciden, protege tus datos antes de desinstalar.
 
-```sh
-python android/apk/prepare.py
-cd android/apk
-gradle assembleRelease
-```
-
----
-
-## Alternativa para desenvolvedores · Termux (Beta 1)
-
-Para MAS 0.12.20 em um port Android com suporte a submods .rpy e rede local, como MASL. A interface começa em português. English and Auto are available in Submods. Não inclui o jogo, MAS, APK ou modelos. Faça backup do save antes de testar. Não misture com o pacote Windows.
-
-1. Extraia o ZIP diretamente em Download. Deve aparecer Download/CL024. Com o jogo fechado, copie somente CL024/game/Submods/ConversaLivre para a pasta game/Submods do jogo ativo pelo gerenciador do port. Confira se existe game/Submods/ConversaLivre/conversa_livre.rpy. Evite duplicar a pasta game.
-2. Instale o Termux de https://github.com/termux/termux-app#installation e execute uma linha por vez. Aceite o acesso aos arquivos quando solicitado.
-
-```sh
-pkg update
-pkg install python
-termux-setup-storage
-mkdir -p ~/cl
-cp ~/storage/downloads/CL024/termux/*.py ~/storage/downloads/CL024/termux/texts.json ~/cl/
-python ~/cl/mobile.py
-```
-
-3. Para testar, escolha 0. Deixe o Termux rodando em segundo plano. Abra o MAS, Conversar → Conversar livremente. Digite os oito dígitos exibidos pelo Termux e confirme pelo teclado. Envie “Oi, Mônica!” e avance as três falas fixas. Teste Interromper durante a espera. Experimente Memória, /config, English, /exit e adeus. O ajuste de afeto começa desligado.
-4. Para trocar de provedor, encerre a ponte com Ctrl+C no Termux e execute novamente `python ~/cl/mobile.py`. Escolha Gemini, OpenAI, Grok, AionLabs ou um servidor local compatível com OpenAI já em execução no celular. Cole a chave somente no Termux quando solicitado, de forma invisível. Enter aceita o modelo sugerido. A opção de salvar grava em texto simples em ~/.conversa-livre/config.json dentro do Termux. Enter na seleção reutiliza essa configuração. Em cada reinício use Submods → Parear novamente e abra o chat. Não compartilhe o código.
-5. Na nuvem, o provedor recebe suas mensagens, histórico e contexto do jogo, inclusive nome do jogador, após consentimento. Pode cobrar pelo uso e a IA pode errar. Use /esquecer texto ou /apagar para dados locais. A demo tem memória separada. Para sair, use adeus no jogo e Ctrl+C no Termux.
-
-Se desconectar, confirme que o Android não suspendeu o Termux, confira a porta local 18766 e refaça o pareamento. Cinco erros bloqueiam o acesso por 15 segundos. Se o teclado cobrir a tela, use paisagem. A compatibilidade depende do port. Não há validação em aparelho físico nesta versão.
+[Development](../DEVELOPMENT.md)

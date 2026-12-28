@@ -1,42 +1,36 @@
-# Conversa Livre 0.2.6
+# Conversa Livre 0.3.3 🌸
 
-[Español](README.es.md) · `ConversaLivre-ES-v0.2.6.zip`
+[Português](README.pt-BR.md) · [English](README.md) · [Español](README.es.md)
 
-## 0.2.6
+[Experimental Beta](https://github.com/Luuminakamura/ddlciamonika/releases/tag/v0.3.3) · [Android APK](https://github.com/Luuminakamura/ddlciamonika/releases/download/v0.3.3/ConversaLivre-Android-v0.3.3-release.apk) · [Windows ES](https://github.com/Luuminakamura/ddlciamonika/releases/download/v0.3.3/ConversaLivre-ES-v0.3.3.zip) · [Windows PT-BR](https://github.com/Luuminakamura/ddlciamonika/releases/download/v0.3.3/ConversaLivre-PT-BR-v0.3.3.zip) · [Windows EN](https://github.com/Luuminakamura/ddlciamonika/releases/download/v0.3.3/ConversaLivre-v0.3.3.zip) · [SHA-256](https://github.com/Luuminakamura/ddlciamonika/releases/download/v0.3.3/SHA256SUMS.txt)
 
-Choose **Attach text** in PC chat or **Anexar texto** in the Android app with the bridge running. Check the preview and type `/read` in chat. Ask questions about UTF-8 TXT, MD, CSV or JSON up to 12 KiB. Each question resends the text to your provider and may cost extra. Avoid private data. Attachments expire after 30 minutes. Use `/detach` or `/exit` to stop. The bridge excludes these exchanges from permanent memory.
+## 🇺🇸 English
 
-Enable **Spontaneous AI chats** in `/config` for optional questions during MAS random chatter (normal affection or above, at least 45 minutes apart, may consume credits). Use **Check for updates** to download. Close the game and bridge before extracting the ZIP into your game folder. On Android install the APK over the old app and tap **Reinstalar no MASL**.
+Welcome to the beta! Start with an imaginary coffee, plan a trip or write a poem together. Type `/help` or open `/hub` to explore.
 
+### What's new since 0.2.6
 
-Dialogue follows the topic without a fixed box count. Repeated expressions vary between clicks. The default budget is 1,536 tokens, with up to 4,096 dialogue characters. Longer replies may cost more. Android saves encrypted keys and model choices per provider and includes battery instructions.
+- **Chat and AI.** Groq and OpenRouter join Gemini, OpenAI and compatible APIs, Grok, Aion Labs and Ollama. Improvements cover provider switching, refusals, Gemini HTTP 400 errors, JSON, Markdown and incomplete replies. Test the connection, change model or reply length and approve a fallback when quota runs out.
+- **Memories and personality.** Choose default, calm, playful or poetic in `/profile`. Use `/memories` to approve suggestions, correct preferences, pin facts or set expiry. There are 12 categories and optional spontaneous follow-ups about plans and projects. Rule-based interpretation can miss context.
+- **Letters, diary and surprise notes.** `/letters` and `/diary` offer free local writing and optional AI. Diary recording is opt-in. Review the data before sending and check the draft before saving a letter or page. Set note frequency in the hub.
+- **Time together.** `/dates` offers coffee, stargazing, a movie, an imaginary trip and shared poems. Each activity has three decisions. Save your verses before leaving. Discarding a draft requires confirmation. Enjoy 17 expressions, optional pauses and contextual details.
+- **Games and study.** Try guessing and either-or games in `/games`, or switch to `/study`, `/quiz` or `/story`. Return with `/normal`.
+- **Files and keepsakes.** Preview images, PDFs and DOCX alongside text, Markdown, JSON and CSV. Use `/file`, `/read` and `/detach`. Images require vision support. Revisit conversations with `/save`, `/album`, `/history` and `/retry`. Large collections now have pages.
+- **Controls.** `/economy` shows estimates and a daily cap. Check local setup with `/diagnostics`. Use `/export`, `/import` and `/undo` for backups and recovery. On Android, use the companion app for files and backups. `/forget term` removes matching records. `/reset` keeps the cap and counter.
 
-[MASL 3.0.2](https://github.com/New-Traduction-Club/MonikaAfterStory-Android-port/releases/tag/V3.0.2)
-Companion app for 64-bit Android 8+. Not yet tested on a phone. [Installation](android/README.md) · [Changelog](CHANGELOG.md)
+### Install and configure
 
-## Windows
+Back up your save and memories. Say goodbye in game and close the bridge before updating. DDLC and MAS are required separately.
 
-Each message uses one request. Monika can answer in one or several dialogue boxes, each with its own expression. Click or press Enter to advance. F8 returns to the input during a wait or reply. An already submitted request may still be billed and remembered. Close the real bridge and run Testar-Conversa.bat inside the submod for a three-box demo without a key.
+1. **64-bit Windows 10+ with MAS 0.12.20.** Extract the language ZIP into the DDLC folder containing `game`. Check `game/Submods/ConversaLivre`. Run `ConversaLivre.exe --setup` in its `bridge` folder or use Submod settings. Select a provider and leave the bridge running. For a scripted demo, close the bridge and run `Testar-Conversa.bat`.
+2. **64-bit Android 8+ with MASL 3.0.2.** Install the signed APK over a compatible version. Tap **Instalar no MASL** or **Reinstalar no MASL**, then select the `game` folder. Configure a provider or the demo, start the bridge and leave the app running. Enter the eight-digit code if prompted. If signatures conflict, preserve your data before uninstalling anything.
 
-An unofficial bilingual free chat submod for DDLC with Monika After Story 0.12.20 on 64-bit Windows 10 or later. Native MAS dialogue stays in English. DDLC and MAS are required and are not included.
+### Before you chat
 
-## Install
+Cloud providers may receive messages, game context, memories and attachments. Requests, tests, retries and invitations can cost credit. The local counter cannot show your balance. Windows may store your key in plain text in `bridge/config.json`. Never paste keys in chat. Protect backups and pairing codes. Local deletion does not remove external exports or provider records.
 
-1. Say goodbye in MAS. Extract the entire ZIP in the DDLC folder containing game. Check that game/Submods/ConversaLivre contains conversa_livre.rpy, texts.json and bridge. Python is bundled.
-2. Open bridge/ConversaLivre.exe --setup from a terminal in the bridge directory or use **Settings → Submods → Conversa Livre → Set up API key**. Choose [Gemini](https://aistudio.google.com/apikey), [OpenAI](https://platform.openai.com/api-keys), [Grok (xAI)](https://console.x.ai/) or [Aion Labs](https://www.aionlabs.ai/app/api-keys/), paste a key in the masked field and click Save and start. Grok uses grok-4.3 by default. Aion Labs uses the uncensored aion-labs/aion-3.0-mini model by default; its free tier needs card verification before API keys work. You can change the model in the chat settings. Never paste keys in chat. Setup saves the key as plain text in bridge/config.json. Keep it private. Signing in to a chatbot does not provide API billing.
-3. Leave the bridge window open. On later visits run ConversaLivre.exe or use Start bridge. Use only one bridge on 127.0.0.1 port 8765. Stop it with Ctrl+C. If setup reports a busy port, close the old bridge and start it again. When upgrading from source, close the old server and keep your private files separate from releases.
-4. For offline chat install Ollama and run `ollama pull llama3.2`. Start the bridge without config.json. To customize, copy config.example.json to config.json first. For llama.cpp use openai-compat, http://127.0.0.1:8080/v1 and your loaded model. Remove quick from config.json before changing service URLs manually. Restart the bridge after editing the file.
+**Experimental beta.** Native testing inside MAS and MASL is pending. AI can invent facts. Privacy filters and keyword corrections have limits. F8 may stop waiting while a billable request continues. Download this beta manually. The updater checks only the latest stable release.
 
-## Chat
+For local chat on Windows, install Ollama, run `ollama pull llama3.2` and choose Ollama. Cloud providers require an API key. Open Free Chat in the MAS Talk menu.
 
-Open Talk → Free chat. The message box shows your player name and has buttons for Memory, Settings and Leave, so you do not need to type /memory, /config or /sair. Change Language / Idioma in Settings or the MAS submod panel. English is the default. Português (BR) uses Brazilian Portuguese. Automatic keeps menus in English and estimates each message's language. Short or mixed messages may be misclassified. Switch without restarting. Historic messages and facts keep their original wording.
-
-Commands still work as shortcuts: /memory, /forget jazz, /reset, /exit, /memoria, /esquecer jazz, /apagar, /sair and /config. Goodbye closes MAS through its own farewell. Free chat respects native relationship limits. Even when Monika is hurt, angry or distant she still talks in a dry, brief tone, and declines romantic or exhausting requests in her own words with varied replies. Now and then she brings up a new topic on her own, without inventing memories. Chatting gives small relationship points, with a larger bonus for caring or grateful messages, up to six gains a day inside the MAS daily cap. Points start enabled after updating and can be turned off in Settings; in-game affection changes only happen through free chat.
-
-## Privacy and costs
-
-After consent, cloud services receive your message, recent history, remembered details, affection state and a brief activity summary. Providers may charge per use. Withdraw consent in Settings. Memory is plain text in bridge/memory.json, separated by provider and URL. Reset clears all services in that file after confirmation. It cannot erase provider logs or Ren'Py history. AI can be wrong. Avoid sharing sensitive information.
-
-## Source
-
-Use Python 3.10+ for development. Run `python -B -m unittest discover -s tests`. Use configurar_api.bat for setup, start_bridge.bat to run, teste_local.bat for a fixed demo. sync.bat copies the script, catalog and ui folder. Install PyInstaller and run build_release.bat for the standalone Windows package.
+[Changelog](CHANGELOG.md) · [Android](android/README.md) · [Development](DEVELOPMENT.md) · [Credits](CREDITS.md) · [License](LICENSE)

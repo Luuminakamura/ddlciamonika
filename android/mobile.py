@@ -34,6 +34,7 @@ class MobileHandler(server.Handler):
 
 def start(cfg, offline, port=PORT):
     path = HOME / ('demo.json' if offline else 'memory.json')
+    server.mobile_revision(HOME, cfg, offline)
     http = server.make_server(cfg, port, path, offline)
     http.RequestHandlerClass = MobileHandler
     http.pin = ('%08d' % secrets.randbelow(100000000)).encode('ascii')
@@ -46,7 +47,7 @@ def start(cfg, offline, port=PORT):
 
 def choose():
     path = HOME / 'config.json'
-    print('0 Demo offline | 1 Gemini | 2 OpenAI | 3 Grok | 4 AionLabs | 5 Local')
+    print('0 Demo offline | 1 Gemini | 2 OpenAI | 3 Grok | 4 AionLabs | 5 Local | 6 Groq | 7 OpenRouter')
     if path.exists():
         print('Enter = usar configuração salva / use saved settings')
     choice = input('> ').strip()
@@ -54,7 +55,7 @@ def choose():
         return server.configure({'quick': True}), True
     if not choice and path.exists():
         return server.configure(json.loads(path.read_text('utf8'))), False
-    provider = {'1':'gemini','2':'openai-compat','3':'grok','4':'aionlabs','5':'ollama'}.get(choice)
+    provider = {'1':'gemini','2':'openai-compat','3':'grok','4':'aionlabs','5':'ollama','6':'groq','7':'openrouter'}.get(choice)
     if not provider:
         raise ValueError()
     url, model = server.DEFAULTS[provider]
@@ -80,7 +81,7 @@ def main():
     HOME.mkdir(mode=0o700, exist_ok=True)
     cfg, offline = choose()
     with start(cfg, offline) as http:
-        print('Conversa Livre 0.2.4 •', 'DEMO' if offline else cfg['provider'])
+        print('Conversa Livre 0.3.3 •', 'DEMO' if offline else cfg['provider'])
         print('Código / Pairing code:', http.pin.decode(), flush=True)
         print('Ctrl+C = parar / stop')
         http.serve_forever()

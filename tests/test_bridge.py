@@ -62,8 +62,8 @@ class Tests(unittest.TestCase):
     def test_release(self):
         with patch.object(app,'build_opener') as opener:
             read=opener.return_value.open.return_value.__enter__.return_value.read
-            names=['ConversaLivre-'+prefix+'v0.2.7.zip' for prefix in ('','PT-BR-','ES-')]+['ConversaLivre-Android-v0.2.7-beta1-release.apk']
-            read.return_value=json.dumps(dict(tag_name='v0.2.7',assets=[dict(name=n) for n in names]))
+            names=['ConversaLivre-'+prefix+'v0.3.4.zip' for prefix in ('','PT-BR-','ES-')]+['ConversaLivre-Android-v0.3.4-beta1-release.apk']
+            read.return_value=json.dumps(dict(tag_name='v0.3.4',assets=[dict(name=n) for n in names]))
             for i,(mobile,lang) in enumerate([(False,'en'),(False,'pt-BR'),(False,'es'),(True,'en')]):
                 self.assertTrue(app.check_update(mobile,lang).endswith('/'+names[i]))
             read.return_value=json.dumps(dict(tag_name='v0.2.4',assets=[]))
@@ -223,6 +223,7 @@ class Tests(unittest.TestCase):
             self.assertIn("msg0", self.fetch.call_args.args[0].data.decode())
             cfg = app.configure({"model":"local","base_url":"http://localhost:8080/v1"})
             options = {k:cfg[k] for k in app.PUBLIC}
+            options["revision"]=self.http.cfg["revision"]
             self.assertEqual(self.request({"mensagem":"new","opcoes":options})[0],200)
             self.assertNotIn("msg", self.fetch.call_args.args[0].data.decode())
             self.assertEqual(self.request({"acao":"apagar"}), (200, {"ok":True}))
@@ -232,7 +233,7 @@ class Tests(unittest.TestCase):
         self.http.cfg = app.configure({"provider":"openai-compat","base_url":"https://example.org/v1","api_key":"mock"})
         info = self.request({"acao":"config"})[1]
         self.assertNotIn("mock", str(info))
-        options = {k:info[k] for k in app.PUBLIC}
+        options = dict({k:info[k] for k in app.PUBLIC},revision=info["revision"])
         options["base_url"] = "https://other.example.org/v1"
         self.assertNotIn("key", app.effective(self.http.cfg, options))
         self.assertEqual(self.request({"opcoes":options,"destino":info["destino"],
@@ -441,6 +442,12 @@ class Tests(unittest.TestCase):
         for path in files:
             text=path.read_text(encoding="utf8")
             for key in re.findall(r'(?:\btr\("|ddlcia\.txt_)([a-zA-Z_]+)',text):
+                if key == "size":
+                    for size in ("Long","Medium","Short"): self.assertIn(key+size,TEXTS)
+                    continue
+                if key == "size_":
+                    for size in ("long","medium","short"): self.assertIn(key+size,TEXTS)
+                    continue
                 if key == "err_":
                     for error in "rota formato tamanho ocupado arquivo entrada consentimento chave_ausente timeout provedor".split():
                         self.assertIn(key+error,TEXTS)
@@ -453,7 +460,9 @@ class Tests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder, patch.object(self.http,"memory",Path(folder)/"memory.json"):
             self.request({"idioma":"en","mensagem":"I like jazz"})
             before=self.http.memory.read_bytes()
-            for lang, label in (("pt-BR","gosto"),("en","preference"),("auto","preference")):
+            from bridge.i18n import PACKAGE
+            fallback={"en":"preference","es":"preferencia","pt-BR":"gosto"}[PACKAGE]
+            for lang, label in (("pt-BR","gosto"),("en","preference"),("es","preferencia"),("auto",fallback)):
                 self.assertIn(label,str(self.request({"acao":"memoria","idioma":lang})))
                 self.assertEqual(before,self.http.memory.read_bytes())
             self.request({"acao":"esquecer","termo":"jazz","idioma":"pt-BR"})
@@ -504,7 +513,7 @@ class Tests(unittest.TestCase):
     def test_sprite_branches(self):
         from pathlib import Path
         src = Path("submod/ConversaLivre/conversa_livre.rpy").read_text(encoding="utf8")
-        self.assertEqual(len(app.EXPRESSIONS),14)
+        self.assertEqual(len(app.EXPRESSIONS),17)
         for code in app.EXPRESSIONS:
             self.assertIn('m '+code+' "[ddlcia_line]"',src)
 

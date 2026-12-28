@@ -1,13 +1,54 @@
-# 0.2.6 — Windows + Android Beta 2
+# Conversa Livre · 0.3.3 🌸 Experimental Beta
 
-Spanish chat, settings, commands and Windows package. Multi-box replies with individual expressions. Android saves the key and adds battery guidance.
+Development milestones since 0.2.6. Some were internal builds.
 
+## 0.3.3
 
+Five activities, poems, help, AI writing with review, pagination and fixes for deletion, spending caps and drafts.
 
-Choose **Attach text** in PC chat or **Anexar texto** in the Android app with the bridge running. Check the preview and type `/read` in chat. Ask questions about UTF-8 TXT, MD, CSV or JSON up to 12 KiB. Each question resends the text to your provider and may cost extra. Avoid private data. Attachments expire after 30 minutes. Use `/detach` or `/exit` to stop. The bridge excludes these exchanges from permanent memory.
+## 0.3.2
 
-Enable **Spontaneous AI chats** in `/config` for optional questions during MAS random chatter (normal affection or above, at least 45 minutes apart, may consume credits). Use **Check for updates** to download. Close the game and bridge before extracting the ZIP into your game folder. On Android install the APK over the old app and tap **Reinstalar no MASL**.
+Expressions, pauses and optional context.
 
+## 0.3.1
+
+Letters, diary and notes.
+
+## 0.3.0
+
+Categorized memories and opt-in follow-ups.
+
+## 0.2.13
+
+Hub, diagnostics, usage estimates and daily cap.
+
+## 0.2.12
+
+Gemini JSON, Markdown and HTTP 400 handling.
+
+## 0.2.11
+
+Profile, personalities, games, study, fallback, images, PDF and DOCX.
+
+## 0.2.10
+
+Confirm backup replacement, undo import and preserve ordinary text.
+
+## 0.2.9
+
+Album, history, retry, export and import.
+
+## 0.2.8
+
+Groq, OpenRouter, model and length preferences, connection testing.
+
+## 0.2.7
+
+Provider switching, refusals and text with braces or brackets.
+
+## 0.2.6
+
+Spanish, text attachments, invitations and multi-box replies.
 
 # 0.2.4 — Windows + Android Beta 3
 

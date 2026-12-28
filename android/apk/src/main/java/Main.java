@@ -21,7 +21,7 @@ public class Main extends Activity {
         super.onCreate(b);getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
         ScrollView page=new ScrollView(this);column=new LinearLayout(this);column.setOrientation(LinearLayout.VERTICAL);
         int pad=(int)(20*getResources().getDisplayMetrics().density);column.setPadding(pad,pad,pad,pad);page.addView(column);page.setBackgroundColor(0xfff3faf6);setContentView(page);
-        text("Conversa Livre",30);text("ANDROID   /   0.2.6 BETA 2",13);
+        text("Conversa Livre",30);text("ANDROID   /   0.3.3",13);
         text("1   Instale o submod",20);
         text("Com o jogo fechado, selecione a pasta game do MASL e toque em Usar esta pasta. Só precisa fazer isso uma vez.",16);
         SharedPreferences prefs=getSharedPreferences("cl",0);

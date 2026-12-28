@@ -1,13 +1,54 @@
-# 0.2.6 — Windows + Android Beta 2
+# Conversa Livre · 0.3.3 🌸 Experimental Beta
 
-Conversa, ajustes, comandos e pacote Windows em espanhol. Respostas em várias caixas com expressões individuais. O Android salva a chave e inclui orientações sobre a bateria.
+Marcos de desenvolvimento desde 0.2.6. Nem todos tiveram publicação separada.
 
+## 0.3.3
 
+Cinco encontros, poemas, ajuda, escrita com IA e revisão, paginação e correções de exclusão, orçamento e rascunho.
 
-Use **Anexar texto** no chat do PC ou no app Android com a ponte ligada. Confira a prévia e digite `/ler` no jogo. Faça perguntas sobre TXT, MD, CSV ou JSON em UTF-8 até 12 KiB. Cada pergunta reenvia o texto ao provedor e pode gerar custos. Evite dados privados. O anexo vale por 30 minutos. `/remover` ou `/sair` encerra a leitura. Essas trocas ficam fora da memória permanente da ponte.
+## 0.3.2
 
-Em `/config`, ative **Convites da IA** para receber perguntas nas conversas aleatórias do MAS (afeto normal ou superior, intervalo mínimo de 45 minutos, pode consumir créditos). Use **Ver atualizações** para baixar. Feche o jogo e a ponte antes de extrair o ZIP na pasta do jogo. No Android, instale o APK por cima e toque em **Reinstalar no MASL**.
+Expressões, pausas e contexto opcional.
 
+## 0.3.1
+
+Cartas, diário e bilhetes.
+
+## 0.3.0
+
+Memórias por categoria e retomadas autorizadas.
+
+## 0.2.13
+
+Central, diagnóstico, estimativa de uso e limite diário.
+
+## 0.2.12
+
+Tratamento de JSON, Markdown e HTTP 400 do Gemini.
+
+## 0.2.11
+
+Perfil, personalidades, jogos, estudo, reserva, imagens, PDF e DOCX.
+
+## 0.2.10
+
+Confirmação para substituir cópias, desfazer importação e preservar texto comum.
+
+## 0.2.9
+
+Álbum, histórico, regeneração, exportação e importação.
+
+## 0.2.8
+
+Groq e OpenRouter, modelo, tamanho e teste de conexão.
+
+## 0.2.7
+
+Troca de provedor, recusas e texto com chaves e colchetes.
+
+## 0.2.6
+
+Idioma espanhol, anexos de texto, convites e respostas em várias caixas.
 
 # 0.2.4 — Windows + Android Beta 3
 

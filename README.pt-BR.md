@@ -1,42 +1,36 @@
-# Conversa Livre 0.2.6
+# Conversa Livre 0.3.3 🌸
 
-[Español](README.es.md) · `ConversaLivre-ES-v0.2.6.zip`
+[Português](README.pt-BR.md) · [English](README.md) · [Español](README.es.md)
 
-## 0.2.6
+[Experimental Beta](https://github.com/Luuminakamura/ddlciamonika/releases/tag/v0.3.3) · [Android APK](https://github.com/Luuminakamura/ddlciamonika/releases/download/v0.3.3/ConversaLivre-Android-v0.3.3-release.apk) · [Windows ES](https://github.com/Luuminakamura/ddlciamonika/releases/download/v0.3.3/ConversaLivre-ES-v0.3.3.zip) · [Windows PT-BR](https://github.com/Luuminakamura/ddlciamonika/releases/download/v0.3.3/ConversaLivre-PT-BR-v0.3.3.zip) · [Windows EN](https://github.com/Luuminakamura/ddlciamonika/releases/download/v0.3.3/ConversaLivre-v0.3.3.zip) · [SHA-256](https://github.com/Luuminakamura/ddlciamonika/releases/download/v0.3.3/SHA256SUMS.txt)
 
-Use **Anexar texto** no chat do PC ou no app Android com a ponte ligada. Confira a prévia e digite `/ler` no jogo. Faça perguntas sobre TXT, MD, CSV ou JSON em UTF-8 até 12 KiB. Cada pergunta reenvia o texto ao provedor e pode gerar custos. Evite dados privados. O anexo vale por 30 minutos. `/remover` ou `/sair` encerra a leitura. Essas trocas ficam fora da memória permanente da ponte.
+## 🇧🇷 Português do Brasil
 
-Em `/config`, ative **Convites da IA** para receber perguntas nas conversas aleatórias do MAS (afeto normal ou superior, intervalo mínimo de 45 minutos, pode consumir créditos). Use **Ver atualizações** para baixar. Feche o jogo e a ponte antes de extrair o ZIP na pasta do jogo. No Android, instale o APK por cima e toque em **Reinstalar no MASL**.
+Boas-vindas à Beta! Comece com um café imaginário, planeje uma viagem ou escreva um poema a dois. Digite `/ajuda` ou abra `/central` para explorar as opções.
 
+### Novidades desde a 0.2.6
 
-O diálogo acompanha o assunto sem quantidade fixa de caixas. Expressões repetidas variam entre cliques. O padrão passou para 1.536 tokens, com até 4.096 caracteres de fala. Respostas longas podem custar mais. O Android guarda chaves criptografadas e modelos por provedor e orienta sobre bateria.
+- **Conversas e IA.** Groq e OpenRouter chegam ao lado de Gemini, OpenAI e APIs compatíveis, Grok, Aion Labs e Ollama. Melhoramos a troca de provedor, o tratamento de recusas e a leitura de JSON, Markdown, respostas incompletas e erros HTTP 400 do Gemini. Teste a conexão, ajuste modelo e tamanho da resposta e autorize a reserva quando a cota acabar.
+- **Memórias e personalidade.** Em `/perfil`, escolha o estilo padrão, calmo, brincalhão ou poético. Em `/lembrancas`, aprove sugestões, corrija preferências, fixe fatos ou defina validade. Há 12 categorias e retomadas espontâneas opcionais de compromissos e projetos. A interpretação usa regras e pode errar.
+- **Cartas, diário e bilhetes surpresa.** `/cartas` e `/diario` oferecem escrita local gratuita e IA opcional. O diário começa após ativação. Confira os dados antes do envio e revise a carta ou página antes de salvar. Use a central para bilhetes e frequência.
+- **Tempo juntos.** `/encontros` oferece café, estrelas, filme, viagem imaginária e poemas compartilhados. São três escolhas por atividade. Salve os versos antes de sair. Há confirmação para descartar o rascunho, 17 expressões, pausas e contexto opcionais.
+- **Jogos e estudo.** Experimente `/jogos`, adivinhação e escolhas, ou converse em `/estudo`, `/quiz` e `/historia`. Volte com `/normal`.
+- **Arquivos e recordações.** Imagens, PDF e DOCX com prévia, além de texto, Markdown, JSON e CSV. Use `/arquivo`, `/ler` e `/remover`. Imagens exigem visão. `/guardar`, `/album`, `/historico` e `/regenerar` permitem revisitar conversas. As coleções grandes agora têm páginas.
+- **Controle.** `/economia` mostra estimativas e limite diário. `/diagnostico` verifica a instalação. Use `/exportar`, `/importar` e `/desfazer` para cópias e recuperação. No Android, use o aplicativo para arquivos e backups. `/esquecer termo` remove registros relacionados. `/apagar` preserva limite e contador.
 
-[MASL 3.0.2](https://github.com/New-Traduction-Club/MonikaAfterStory-Android-port/releases/tag/V3.0.2)
-Aplicativo auxiliar para Android 8+ de 64 bits. Ainda sem teste em celular. [Instalação](android/README.md) · [Histórico](CHANGELOG.pt-BR.md)
+### Instalar e configurar
 
-## Windows
+Faça backup do save e da memória. Despeça-se no jogo e feche a ponte antes de atualizar. DDLC e MAS são necessários e vêm separadamente.
 
-Cada mensagem usa uma requisição. A Monika pode responder em uma ou várias caixas, com uma expressão por fala. Clique ou pressione Enter para avançar. F8 volta à digitação durante a espera ou a resposta. Um pedido já enviado ainda pode ser cobrado e salvo. Feche a ponte real e execute Testar-Conversa.bat na pasta do submod para testar três falas sem chave.
+1. **Windows 10+ de 64 bits e MAS 0.12.20.** Extraia o ZIP do idioma na pasta de DDLC que contém `game`. Confira `game/Submods/ConversaLivre`. Na subpasta `bridge`, execute `ConversaLivre.exe --setup` ou use as configurações de submods. Escolha um provedor e mantenha a ponte aberta. Para uma demonstração com falas fixas, feche a ponte e execute `Testar-Conversa.bat`.
+2. **Android 8+ de 64 bits e MASL 3.0.2.** Instale o APK assinado sobre a versão compatível. Toque em **Instalar no MASL** ou **Reinstalar no MASL** e escolha a pasta `game`. Configure o provedor ou a demonstração, inicie a ponte e deixe o app aberto. Informe o código de oito dígitos se solicitado. Se a assinatura for incompatível, preserve os dados antes de qualquer desinstalação.
 
-Submod bilíngue não oficial para DDLC com Monika After Story 0.12.20 no Windows 10 ou posterior de 64 bits. As falas nativas do MAS continuam em inglês. Instale o DDLC e o MAS separadamente.
+### Antes de conversar
 
-## Instalação
+A nuvem pode receber mensagens, contexto do jogo, lembranças e anexos. Pedidos, testes, regenerações e convites podem consumir crédito. O contador local não mede o saldo. No PC, a chave pode ficar em texto simples em `bridge/config.json`. Nunca a envie pelo chat. Proteja também os backups e o código de pareamento. A exclusão local não alcança exportações externas nem registros do provedor.
 
-1. Despeça-se da Monika. Extraia o ZIP inteiro na pasta do DDLC que contém game. Confira se game/Submods/ConversaLivre contém conversa_livre.rpy, texts.json e bridge. O pacote já inclui o Python.
-2. Abra Configurações → Submods → Conversa Livre. Selecione Português (BR) e clique em Configurar chave de API. Também pode executar `ConversaLivre.exe --setup pt-BR` no terminal da pasta bridge. Obtenha a chave no [Gemini](https://aistudio.google.com/apikey), na [OpenAI](https://platform.openai.com/api-keys), na [Grok (xAI)](https://console.x.ai/) ou na [Aion Labs](https://www.aionlabs.ai/app/api-keys/). A Grok usa grok-4.3 por padrão. A Aion Labs usa por padrão o modelo sem censura aion-labs/aion-3.0-mini; o plano gratuito exige verificação de cartão antes de a chave funcionar. Dá para trocar o modelo nas configurações da conversa. Cole no campo mascarado e clique em Salvar e iniciar. Nunca cole a chave na conversa. Ela fica em texto simples em bridge/config.json. Mantenha o arquivo privado.
-3. Deixe a janela da ponte aberta. Nas próximas visitas, execute ConversaLivre.exe ou use Iniciar ponte. Só uma ponte pode usar 127.0.0.1 na porta 8765. Para encerrar, pressione Ctrl+C. Se a porta estiver ocupada, feche a ponte anterior e abra a nova. Ao migrar do código-fonte, mantenha os arquivos privados separados dos pacotes distribuídos.
-4. Para uso local, instale o Ollama, execute `ollama pull llama3.2` e abra a ponte sem config.json. Para personalizar, copie config.example.json para config.json. No llama.cpp use openai-compat, http://127.0.0.1:8080/v1 e o modelo carregado. Remova quick do arquivo antes de trocar de serviço manualmente. Reinicie a ponte após editar o arquivo.
+**Beta experimental.** Testes nativos dentro do MAS e MASL continuam pendentes. A IA pode inventar fatos. Filtros de privacidade e correções por palavras têm limites. F8 pode interromper a espera sem cancelar a cobrança. Baixe esta Beta manualmente. O atualizador consulta apenas a versão estável mais recente.
 
-## Conversa
+Para conversar localmente no PC, instale Ollama, execute `ollama pull llama3.2` e selecione Ollama. Para a nuvem, use uma chave da API do provedor. Abra a conversa livre no menu de fala do MAS.
 
-Abra Talk → Free chat. A caixa de mensagem mostra o nome do jogador e traz botões de Memória, Configurações e Sair, sem precisar digitar /memoria, /config ou /sair. Em Configurações ou no painel de submods, use Language / Idioma. O padrão é English. Português (BR) ativa o português brasileiro. Automático mantém os menus em inglês e estima o idioma de cada mensagem. Frases curtas ou misturadas podem confundir a detecção. A troca vale na hora. Memórias e mensagens antigas mantêm o texto original.
-
-Os comandos continuam como atalhos: /memoria, /esquecer jazz, /apagar, /sair, /memory, /forget jazz, /reset, /exit e /config. Adeus inicia a despedida oficial. A conversa respeita o afeto do MAS. Mesmo brava, magoada ou distante, a Monika continua conversando de forma seca e breve e recusa pedidos românticos ou cansativos com as próprias palavras, variando as respostas. De vez em quando puxa um assunto novo por iniciativa própria, sem inventar lembranças. Conversar rende pequenos pontos de relação, com bônus maior para mensagens carinhosas ou de gratidão, até seis ganhos por dia e dentro do limite diário do MAS. Os pontos vêm ativados após a atualização e podem ser desligados em Configurações; as mudanças de afeto no jogo só acontecem pela conversa livre.
-
-## Privacidade e custos
-
-Após consentimento, o serviço remoto recebe a mensagem, histórico recente, lembranças, estado de afeto e resumo de atividades. Pode haver cobrança por uso. Revogue a autorização em Configurações. A memória fica em texto simples em bridge/memory.json, separada por serviço e URL. Apagar limpa todos os serviços desse arquivo após confirmação. O histórico do Ren’Py e registros externos permanecem. A IA pode errar. Evite informações sensíveis.
-
-## Código-fonte
-
-Use Python 3.10 ou posterior. Teste com `python -B -m unittest discover -s tests`. Execute configurar_api.bat para configurar, start_bridge.bat para iniciar ou teste_local.bat para uma demonstração fixa. sync.bat copia o script, o catálogo e a pasta ui. Instale PyInstaller e execute build_release.bat para empacotar.
+[Changelog](CHANGELOG.pt-BR.md) · [Android](android/README.md) · [Development](DEVELOPMENT.md) · [Credits](CREDITS.md) · [License](LICENSE)
