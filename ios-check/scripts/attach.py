@@ -53,6 +53,7 @@ def attach(source, dest, target):
         app.set_flags(k, v, target_name=target)
     app.add_other_ldflags(
         ["$(inherited)", "-Wl,-export_dynamic"]
+        + (["-lsharpyuv"] if (dest / "prebuilt/release/libsharpyuv.a").is_file() else [])
         + ["-Wl,-u,_cl_" + symbol for symbol in ("start", "poll", "free", "cancel", "drop")],
         target_name=target,
     )

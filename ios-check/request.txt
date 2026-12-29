@@ -1,1 +1,1 @@
-Diagnostic run, Xcode 16.4 where available
+Resolve SharpYuv symbols from renios and validate MetalANGLE

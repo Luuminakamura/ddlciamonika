@@ -27,7 +27,13 @@ def device(path, kind=2):
     for i in range(count):
         cmd, n = struct.unpack_from('<II',data,cursor)
         check(n>=8 and cursor+n<=size, 'Invalid command size')
+        if cmd==0x25 and kind==6:
+            # MetalANGLE in renios 7.8.7 uses LC_VERSION_MIN_IPHONEOS.
+            # Accept only the legacy iOS framework case, never the app.
+            check(n==16 and platform is None, 'Invalid legacy platform command')
+            platform = 2
         if cmd==0x32:
+            check(platform is None, 'Conflicting platform commands')
             check(n>=24, 'Short LC_BUILD_VERSION')
             platform = struct.unpack_from('<I',data,cursor+8)[0]
         if kind==2:
