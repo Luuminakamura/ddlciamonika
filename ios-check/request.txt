@@ -1,1 +1,1 @@
-Offline device build 1
+Offline device build 2 (Intel host, ARM64 target)

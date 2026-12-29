@@ -9,7 +9,7 @@ if [[ $(uname) == Darwin ]]; then
   xcodebuild -version
   sdk=$(xcrun --sdk iphoneos --show-sdk-path)
   xcrun swiftc -parse-as-library -target arm64-apple-ios15.0 -sdk "$sdk" -swift-version 5 -emit-object native/Bridge.swift -o "$tmp/Bridge.o"
-  echo 'Swift ARM64 object compiled'
+  echo "::notice::Swift ARM64 object compiled"
 fi
 python3 -m pip --disable-pip-version-check install --no-cache-dir --only-binary=:all: --no-deps --require-hashes -r wheel-hashes.txt --target "$tmp/packages"
 export PYTHONPATH="$tmp/packages"
@@ -42,17 +42,19 @@ grep -Fq 'Bridge.swift in Sources' CLTest.xcodeproj/project.pbxproj
 for name in start poll cancel drop free; do
   grep -Fq -- "-Wl,-u,_cl_$name" CLTest.xcodeproj/project.pbxproj
 done
-echo "Ren'Py 7.8.7, CLTest, ctypes and Swift source references checked"
+echo "::notice::Ren'Py 7.8.7, CLTest, ctypes and Swift source references checked"
 cd - >/dev/null
 if [[ $(uname) != Darwin ]]; then echo 'Project only. Apple SDK required.'; exit 2; fi
 xcodebuild -quiet -project "$tmp/linked/CLTest.xcodeproj" -scheme CLTest -configuration Release \
   -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath "$tmp/build" \
   PRODUCT_BUNDLE_IDENTIFIER=br.clivre.ios.check ARCHS=arm64 ONLY_ACTIVE_ARCH=NO \
   CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
+echo "::notice::Xcode device target built"
 app="$tmp/build/Build/Products/Release-iphoneos/CLTest.app"
 python3 scripts/package.py "$app" "$tmp/CLTest.ipa"
 echo 'Unsigned device IPA validated: iOS, ARM64, exports, libraries, Payload and CRC'
-shasum -a 256 "$tmp/CLTest.ipa"
+digest=$(shasum -a 256 "$tmp/CLTest.ipa" | cut -d" " -f1)
+echo "::notice::ARM64 IPA validated. SHA256 $digest"
 if [[ -z ${GITHUB_ACTIONS:-} && -n ${LOCAL_OUTPUT:-} ]]; then
   test ! -e "$LOCAL_OUTPUT"
   cp "$tmp/CLTest.ipa" "$LOCAL_OUTPUT"
