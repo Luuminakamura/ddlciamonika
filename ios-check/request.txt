@@ -1,1 +1,1 @@
-Offline device build 2 (Intel host, ARM64 target)
+Diagnostic run, Xcode 16.4 where available

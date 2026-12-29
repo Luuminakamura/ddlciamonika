@@ -6,7 +6,11 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 export SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy PYTHONDONTWRITEBYTECODE=1
 if [[ $(uname) == Darwin ]]; then
+  if [[ -d /Applications/Xcode_16.4.app ]]; then
+    export DEVELOPER_DIR=/Applications/Xcode_16.4.app/Contents/Developer
+  fi
   xcodebuild -version
+  echo "::notice::$(xcodebuild -version | head -1)"
   sdk=$(xcrun --sdk iphoneos --show-sdk-path)
   xcrun swiftc -parse-as-library -target arm64-apple-ios15.0 -sdk "$sdk" -swift-version 5 -emit-object native/Bridge.swift -o "$tmp/Bridge.o"
   echo "::notice::Swift ARM64 object compiled"
@@ -45,13 +49,28 @@ done
 echo "::notice::Ren'Py 7.8.7, CLTest, ctypes and Swift source references checked"
 cd - >/dev/null
 if [[ $(uname) != Darwin ]]; then echo 'Project only. Apple SDK required.'; exit 2; fi
+# Emit only compiler diagnostics, stripping absolute paths and control characters.
+diagnose(){
+  python3 - "$tmp/build.log" <<'PYTHON'
+import re, sys
+seen=set()
+for line in open(sys.argv[1],errors='replace'):
+    if not re.search(r'error:|ld:|undefined symbols|referenced from:|clang:|fatal error|Traceback|Error:|assertion failed|^ValueError',line,re.I):
+        continue
+    line = re.sub(r'(?:/[^\s/:]+)+/', '',line.strip())
+    line = re.sub(r'[^A-Za-z0-9_ .:,()<>+@#=-]',' ',line)[:320]
+    if line not in seen and len(seen)<12:
+        print("::error::"+line)
+        seen.add(line)
+PYTHON
+}
 xcodebuild -quiet -project "$tmp/linked/CLTest.xcodeproj" -scheme CLTest -configuration Release \
   -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath "$tmp/build" \
   PRODUCT_BUNDLE_IDENTIFIER=br.clivre.ios.check ARCHS=arm64 ONLY_ACTIVE_ARCH=NO \
-  CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
+  CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build >"$tmp/build.log" 2>&1 || { status=$?; diagnose; exit "$status"; }
 echo "::notice::Xcode device target built"
 app="$tmp/build/Build/Products/Release-iphoneos/CLTest.app"
-python3 scripts/package.py "$app" "$tmp/CLTest.ipa"
+python3 scripts/package.py "$app" "$tmp/CLTest.ipa" >"$tmp/build.log" 2>&1 || { diagnose; exit 1; }
 echo 'Unsigned device IPA validated: iOS, ARM64, exports, libraries, Payload and CRC'
 digest=$(shasum -a 256 "$tmp/CLTest.ipa" | cut -d" " -f1)
 echo "::notice::ARM64 IPA validated. SHA256 $digest"
