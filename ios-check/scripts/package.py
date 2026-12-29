@@ -19,7 +19,7 @@ def check(ok, reason):
 def device(path, kind=2):
     with path.open('rb') as f:
         magic, cpu, _, filetype, count, size, _, _ = struct.unpack('<8I', f.read(32))
-        check((magic,cpu,filetype)==(0xfeedfacf,0x100000c,kind), 'Expected thin ARM64 Mach-O')
+        check((magic,cpu,filetype)==(0xfeedfacf,0x100000c,kind), 'Expected thin ARM64 Mach-O kind %d, found %x %x %d' % (kind,magic,cpu,filetype))
         check(0 < size <= 16777216 and count <= size//8, 'Invalid load commands')
         data = f.read(size)
     check(len(data)==size, 'Truncated load commands')
@@ -55,6 +55,24 @@ def resource(app, path):
           'Unexpected resource type '+path.suffix[:12])
 
 
+def thin_device(binary, kind=2):
+    # Some XCFrameworks retain a universal container after Xcode embedding.
+    # Strip only extra device ARM slices on the unsigned build, before ZIP.
+    with binary.open('rb') as f:
+        fat = f.read(4) in (b'\xca\xfe\xba\xbe', b'\xca\xfe\xba\xbf')
+    if fat:
+        archs = subprocess.check_output(['xcrun','lipo','-archs',binary],text=True).split()
+        check('arm64' in archs and set(archs) <= {'arm64','armv7','armv7s','arm64e'},
+              'Unexpected universal architecture')
+        with tempfile.TemporaryDirectory(dir=binary.parent) as tmp:
+            out = Path(tmp)/'arm64'
+            subprocess.run(['xcrun','lipo',binary,'-thin','arm64','-output',out],check=True)
+            device(out,kind)
+            out.chmod(binary.stat().st_mode & 0o777)
+            out.replace(binary)
+    device(binary,kind)
+
+
 def inspect(app):
     check(app.is_dir() and app.suffix=='.app' and not app.is_symlink(), 'Missing app')
     p = plistlib.loads((app/'Info.plist').read_bytes())
@@ -68,7 +86,7 @@ def inspect(app):
     check(Path(p['CFBundleExecutable']).name==p['CFBundleExecutable'],'Executable')
     exe = app/p['CFBundleExecutable']
     check(os.access(exe,os.X_OK),'Not executable')
-    device(exe)
+    thin_device(exe)
     symbols = subprocess.check_output(['xcrun','dyld_info','-exports',exe],text=True)
     for symbol in ['cl_start','cl_free','cl_cancel','cl_poll','cl_drop']:
         check(re.search(r'\b_'+symbol+r'\b',symbols), 'Missing dynamic export '+symbol)
@@ -76,7 +94,7 @@ def inspect(app):
     binaries = [exe]+list(libs.glob('*.dylib'))+[f/f.stem for f in libs.glob('*.framework')]
     for binary in binaries:
         if binary!=exe:
-            device(binary,6)
+            thin_device(binary,6)
         lines = subprocess.check_output(['xcrun','otool','-L',binary],text=True).splitlines()
         for line in lines[1:]:
             dep = line.strip().split(' (')[0]

@@ -1,1 +1,1 @@
-Exclude SDK test material and verify the exact public CA bundle
+Normalize ARM device slices before integrity checks

@@ -55,7 +55,7 @@ diagnose(){
 import re, sys
 seen=set()
 for line in open(sys.argv[1],errors='replace'):
-    if not re.search(r'error:|ld:|undefined symbols|referenced from:|clang:|fatal error|Traceback|Error:|assertion failed|^ValueError',line,re.I):
+    if not re.search(r'error:|ld:|undefined symbols|referenced from:|clang:|fatal error|Traceback|CalledProcessError|Error:|assertion failed|^ValueError',line,re.I):
         continue
     line = re.sub(r'(?:/[^\s/:]+)+/', '',line.strip())
     line = re.sub(r'[^A-Za-z0-9_ .:,()<>+@#=-]',' ',line)[:320]
