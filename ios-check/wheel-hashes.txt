@@ -1,0 +1,2 @@
+pbxproj==4.3.3 --hash=sha256:76deb4e622d0abb99d01fbeff9e5a33126cdd04cb3e82864ebf7589a5e144eec
+openstep-parser==2.0.3 --hash=sha256:f219954501e92ced2d3589781201786a930e9a8738128f193b4a425bbee517be

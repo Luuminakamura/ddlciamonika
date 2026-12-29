@@ -1,0 +1,59 @@
+#!/bin/bash
+# Disposable, offline probe. Only public inputs. No credentials or signing.
+set -euo pipefail
+cd "$(dirname "$0")"
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+export SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy PYTHONDONTWRITEBYTECODE=1
+if [[ $(uname) == Darwin ]]; then
+  xcodebuild -version
+  sdk=$(xcrun --sdk iphoneos --show-sdk-path)
+  xcrun swiftc -parse-as-library -target arm64-apple-ios15.0 -sdk "$sdk" -swift-version 5 -emit-object native/Bridge.swift -o "$tmp/Bridge.o"
+  echo 'Swift ARM64 object compiled'
+fi
+python3 -m pip --disable-pip-version-check install --no-cache-dir --only-binary=:all: --no-deps --require-hashes -r wheel-hashes.txt --target "$tmp/packages"
+export PYTHONPATH="$tmp/packages"
+fetch(){
+  if [[ -n ${LOCAL_SDK_FILES:-} ]]; then
+    cp "$LOCAL_SDK_FILES/$1" "$tmp/$1"
+  else
+    curl --proto '=https' --proto-redir '=https' -fsSL --retry 2 "https://github.com/renpy/renpy/releases/download/7.8.7.25031702/$1" -o "$tmp/$1"
+  fi
+  (cd "$tmp" && printf '%s  %s\n' "$2" "$1" | shasum -a 256 -c -)
+}
+fetch renpy-7.8.7-sdk.tar.bz2 65466068af7c181a143f13d84b0ddf7a6aa58dd8d26e7ccd97cdcadecabcae5a
+fetch renpy-7.8.7-renios.zip faaabec4ec65efa8803a5a7222f6e40183c5fe8354c1ee4eeb78e978826cee86
+tar -xjf "$tmp/renpy-7.8.7-sdk.tar.bz2" -C "$tmp"
+engine="$tmp/renpy-7.8.7-sdk"
+unzip -q "$tmp/renpy-7.8.7-renios.zip" -d "$engine"
+modules="$tmp/CLTest/game/python-packages/clios"
+mkdir -p "$modules"
+cp native.py "$modules/"
+touch "$modules/__init__.py"
+cp script.rpy "$tmp/CLTest/game/"
+env -u PYTHONPATH "$engine/renpy.sh" "$tmp/CLTest" compile
+env -u PYTHONPATH "$engine/renpy.sh" "$engine/launcher" ios_create "$tmp/CLTest" "$tmp/project" >"$tmp/create.log"
+python3 scripts/attach.py "$tmp/project" "$tmp/linked" CLTest
+cd "$tmp/linked"
+test -s base/game/script.rpyc
+test -s base/game/python-packages/clios/native.py
+test -s base/lib/python2.7/ctypes/__init__.pyo
+grep -Fq 'Bridge.swift in Sources' CLTest.xcodeproj/project.pbxproj
+for name in start poll cancel drop free; do
+  grep -Fq -- "-Wl,-u,_cl_$name" CLTest.xcodeproj/project.pbxproj
+done
+echo "Ren'Py 7.8.7, CLTest, ctypes and Swift source references checked"
+cd - >/dev/null
+if [[ $(uname) != Darwin ]]; then echo 'Project only. Apple SDK required.'; exit 2; fi
+xcodebuild -quiet -project "$tmp/linked/CLTest.xcodeproj" -scheme CLTest -configuration Release \
+  -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath "$tmp/build" \
+  PRODUCT_BUNDLE_IDENTIFIER=br.clivre.ios.check ARCHS=arm64 ONLY_ACTIVE_ARCH=NO \
+  CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
+app="$tmp/build/Build/Products/Release-iphoneos/CLTest.app"
+python3 scripts/package.py "$app" "$tmp/CLTest.ipa"
+echo 'Unsigned device IPA validated: iOS, ARM64, exports, libraries, Payload and CRC'
+shasum -a 256 "$tmp/CLTest.ipa"
+if [[ -z ${GITHUB_ACTIONS:-} && -n ${LOCAL_OUTPUT:-} ]]; then
+  test ! -e "$LOCAL_OUTPUT"
+  cp "$tmp/CLTest.ipa" "$LOCAL_OUTPUT"
+fi
