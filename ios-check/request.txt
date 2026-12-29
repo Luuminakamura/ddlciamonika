@@ -1,1 +1,1 @@
-Resolve SharpYuv symbols from renios and validate MetalANGLE
+Exclude SDK test material and verify the exact public CA bundle

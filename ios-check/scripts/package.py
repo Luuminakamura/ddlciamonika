@@ -1,5 +1,6 @@
 """Only package an unsigned, device-only build produced locally by Xcode."""
 import os
+import hashlib
 from pathlib import Path
 import plistlib
 import re
@@ -42,6 +43,18 @@ def device(path, kind=2):
     check(cursor==size and platform==2, 'Only physical iOS builds allowed')
 
 
+def resource(app, path):
+    check(not path.is_symlink(), 'Unexpected symlink')
+    if path.relative_to(app).as_posix() == 'base/lib/python2.7/certifi/cacert.pem':
+        check(hashlib.sha256(path.read_bytes()).hexdigest() ==
+              'fa883829ebb8cd2a602f9b21c1f85de24cf47949d520bceb1828b4cd1cb6906c',
+              'Unexpected certifi trust bundle')
+        return
+    check(path.suffix.lower() not in
+          {'.rpa','.exe','.dll','.mobileprovision','.appex','.p12','.pem','.keystore','.key','.pfx'},
+          'Unexpected resource type '+path.suffix[:12])
+
+
 def inspect(app):
     check(app.is_dir() and app.suffix=='.app' and not app.is_symlink(), 'Missing app')
     p = plistlib.loads((app/'Info.plist').read_bytes())
@@ -49,8 +62,7 @@ def inspect(app):
     check(p['CFBundleSupportedPlatforms']==['iPhoneOS'] and p['MinimumOSVersion']=='15.0','Platform')
     check(not p.get('NSAppTransportSecurity'), 'Unexpected ATS settings')
     for path in app.rglob('*'):
-        check(not path.is_symlink() and path.suffix.lower() not in
-              {'.rpa','.exe','.dll','.mobileprovision','.appex','.p12','.pem','.keystore'},'Unexpected resource')
+        resource(app,path)
     for name in ('main.py','game/script.rpyc','game/python-packages/clios/native.py','lib/python2.7/ctypes/__init__.pyo'):
         check((app/'base'/name).stat().st_size>0, name)
     check(Path(p['CFBundleExecutable']).name==p['CFBundleExecutable'],'Executable')

@@ -20,6 +20,13 @@ def attach(source, dest, target):
     if not obj or obj.productType != "com.apple.product-type.application":
         raise ValueError("Choose the iOS application target")
     shutil.copytree(source, dest, symlinks=True)
+    # The engine ships TLS unit-test fixtures, including development keys.
+    # Remove only this test tree in the generated copy, never the trust store.
+    tests = dest / 'base/lib/python2.7/future/backports/test'
+    if tests.exists():
+        if tests.is_symlink() or not tests.resolve().is_relative_to(dest.resolve()):
+            raise ValueError('External test directory')
+        shutil.rmtree(tests)
     path = dest / project
     if not path.resolve().is_relative_to(dest.resolve()) or path.is_symlink():
         raise ValueError("External project")
