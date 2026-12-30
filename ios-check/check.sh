@@ -69,7 +69,7 @@ PYTHON
 }
 /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName CL Alpha 3" "$tmp/linked/Info.plist"
 if [[ ${SIM_ONLY:-} == 1 ]]; then
-  mv "$tmp/linked" "$RUNNER_TEMP/probe-sim"
+  export SIM_PROJECT="$tmp/linked"
   unset SDL_AUDIODRIVER SDL_VIDEODRIVER PYTHONPATH
   bash simulator.sh >"$tmp/build.log" 2>&1 || {
     status=$?

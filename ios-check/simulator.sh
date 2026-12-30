@@ -3,7 +3,8 @@ set -euo pipefail
 if [[ -d /Applications/Xcode_16.4.app ]]; then
   export DEVELOPER_DIR=/Applications/Xcode_16.4.app/Contents/Developer
 fi
-cd "$RUNNER_TEMP/probe-sim"
+cd "${SIM_PROJECT:-$RUNNER_TEMP/probe-sim}"
+test -s CLNative/Bridge.swift
 device=$(xcrun simctl list devices available -j | python3 -c 'import json,sys
 devices=json.load(sys.stdin)["devices"]
 print(next(d["udid"] for r in sorted(devices,reverse=True) if "iOS-18-" in r for d in devices[r] if "iPhone" in d["name"]))')

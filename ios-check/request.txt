@@ -1,1 +1,1 @@
-Verify separate iOS 18 Debug target with simulator diagnostics
+Use original generated project location for simulator Swift paths
