@@ -58,7 +58,7 @@ diagnose(){
 import re, sys
 seen=set()
 for line in open(sys.argv[1],errors='replace'):
-    if not re.search(r'error:|ld:|undefined symbols|referenced from:|clang:|fatal error|Traceback|CalledProcessError|Error:|assertion failed|^ValueError',line,re.I):
+    if not re.search(r'error:|ld:|undefined symbols|referenced from:|clang:|fatal error|error::|failed|unavailable|could not|invalid|Traceback|CalledProcessError|Error:|assertion failed|^ValueError',line,re.I):
         continue
     line = re.sub(r'(?:/[^\s/:]+)+/', '',line.strip())
     line = re.sub(r'[^A-Za-z0-9_ .:,()<>+@#=-]',' ',line)[:320]
@@ -68,6 +68,18 @@ for line in open(sys.argv[1],errors='replace'):
 PYTHON
 }
 /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName CL Alpha 3" "$tmp/linked/Info.plist"
+if [[ ${SIM_ONLY:-} == 1 ]]; then
+  mv "$tmp/linked" "$RUNNER_TEMP/probe-sim"
+  unset SDL_AUDIODRIVER SDL_VIDEODRIVER PYTHONPATH
+  bash simulator.sh >"$tmp/build.log" 2>&1 || {
+    status=$?
+    grep '^::notice::' "$tmp/build.log" || true
+    diagnose
+    exit "$status"
+  }
+  grep '^::notice::' "$tmp/build.log"
+  exit 0
+fi
 xcodebuild -quiet -project "$tmp/linked/CLTest.xcodeproj" -scheme CLTest -configuration Release \
   -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath "$tmp/build" \
   PRODUCT_BUNDLE_IDENTIFIER=br.clivre.ios.probe3 ARCHS=arm64 ONLY_ACTIVE_ARCH=NO \

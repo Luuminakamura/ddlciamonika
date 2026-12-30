@@ -1,1 +1,1 @@
-Alpha 3 standalone delivery and simulator
+Verify separate iOS 18 Debug target with simulator diagnostics

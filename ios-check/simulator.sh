@@ -6,12 +6,13 @@ fi
 cd "$RUNNER_TEMP/probe-sim"
 device=$(xcrun simctl list devices available -j | python3 -c 'import json,sys
 devices=json.load(sys.stdin)["devices"]
-print(next(d["udid"] for r in sorted(devices,reverse=True) if "iOS-" in r for d in devices[r] if "iPhone" in d["name"]))')
+print(next(d["udid"] for r in sorted(devices,reverse=True) if "iOS-18-" in r for d in devices[r] if "iPhone" in d["name"]))')
+echo "::notice::iOS 18 simulator selected"
 xcrun simctl boot "$device" || xcrun simctl bootstatus "$device" -b
 trap 'xcrun simctl shutdown "$device" || true' EXIT
 xcodebuild -quiet -project CLTest.xcodeproj -scheme CLTest -configuration Debug -sdk iphonesimulator \
-  -destination "platform=iOS Simulator,id=$device" -derivedDataPath "$RUNNER_TEMP/sim-build" \
-  PRODUCT_BUNDLE_IDENTIFIER=br.clivre.ios.probe3 ARCHS=x86_64 ONLY_ACTIVE_ARCH=YES ENABLE_DEBUG_DYLIB=NO \
+  -destination "generic/platform=iOS Simulator" -derivedDataPath "$RUNNER_TEMP/sim-build" \
+  PRODUCT_BUNDLE_IDENTIFIER=br.clivre.ios.probe3 ARCHS=x86_64 ONLY_ACTIVE_ARCH=NO ENABLE_DEBUG_DYLIB=NO \
   CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
 echo "::notice::Simulator Debug build complete"
 app="$RUNNER_TEMP/sim-build/Build/Products/Debug-iphonesimulator/CLTest.app"

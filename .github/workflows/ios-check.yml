@@ -17,9 +17,14 @@ jobs:
         with:
           persist-credentials: false
           sparse-checkout: ios-check
+      - name: Simulator only
+        if: github.event_name == 'push'
+        run: SIM_ONLY=1 bash ios-check/check.sh
       - name: Compile offline bridge and verify temporary unsigned device IPA
+        if: github.event_name == 'workflow_dispatch'
         run: bash ios-check/check.sh
       - name: Retain standalone test and licenses only
+        if: github.event_name == 'workflow_dispatch'
         id: delivery
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
@@ -28,7 +33,3 @@ jobs:
           retention-days: 21
           compression-level: 0
           if-no-files-found: error
-      - name: Test simulator separately
-        timeout-minutes: 10
-        continue-on-error: true
-        run: bash ios-check/simulator.sh
