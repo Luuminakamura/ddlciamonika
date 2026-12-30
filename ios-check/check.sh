@@ -101,5 +101,4 @@ if [[ ${GITHUB_ACTIONS:-} == true ]]; then
   cp "$engine/LICENSE.txt" "$out/RENPY-LICENSE.txt"
   cp NOTICE.txt "$out/"
   (cd "$out"; shasum -a 256 *.ipa >SHA256SUMS.txt)
-  mv "$tmp/linked" "$RUNNER_TEMP/probe-sim"
 fi

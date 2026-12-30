@@ -11,3 +11,5 @@ LOCAL_OUTPUT="$PWD/CLTest.ipa" bash ios-check/check.sh
 ```
 
 Trigger only by explicit request.txt update on ios-alpha3-device in this public repo. No paid runner. No signing certificate.
+
+For an explicit device request, put a single line starting with `device ` followed by a unique description in ios-check/request.txt on the test branch. Any other request runs only the simulator. The downloadable 9abf311 artifact is tied to that commit and expires separately. The manual button requires registration on the default branch. Keep all private sources out of this branch.

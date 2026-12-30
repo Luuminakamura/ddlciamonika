@@ -17,14 +17,23 @@ jobs:
         with:
           persist-credentials: false
           sparse-checkout: ios-check
+      - name: Select explicit test request
+        id: mode
+        shell: bash
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]] || grep -q '^device ' ios-check/request.txt; then
+            echo 'target=device' >> "$GITHUB_OUTPUT"
+          else
+            echo 'target=simulator' >> "$GITHUB_OUTPUT"
+          fi
       - name: Simulator only
-        if: github.event_name == 'push'
+        if: steps.mode.outputs.target == 'simulator'
         run: SIM_ONLY=1 bash ios-check/check.sh
       - name: Compile offline bridge and verify temporary unsigned device IPA
-        if: github.event_name == 'workflow_dispatch'
+        if: steps.mode.outputs.target == 'device'
         run: bash ios-check/check.sh
       - name: Retain standalone test and licenses only
-        if: github.event_name == 'workflow_dispatch'
+        if: steps.mode.outputs.target == 'device'
         id: delivery
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
