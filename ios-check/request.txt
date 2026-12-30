@@ -1,1 +1,1 @@
-Normalize ARM device slices before integrity checks
+Alpha 3 standalone delivery and simulator

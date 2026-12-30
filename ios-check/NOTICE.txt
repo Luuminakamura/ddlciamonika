@@ -1,0 +1,12 @@
+Conversa Livre iOS Alpha 3 · Standalone offline device check, without MAS or DDLC.
+This program uses Ren'Py 7.8.7, including software under the MIT and GNU LGPL
+licenses. See RENPY-LICENSE.txt in this package. Where the LGPL applies you
+may modify and reverse engineer for debugging such changes. Build scripts,
+project source and a replaceable engine are available for relinking.
+https://github.com/Luuminakamura/ddlciamonika/tree/ios-alpha3-device/ios-check
+https://github.com/renpy/renpy/tree/7.8.7.25031702
+https://github.com/renpy/renpy-build
+https://github.com/renpy/pygame_sdl2
+https://github.com/renpy/renios
+https://www.renpy.org/doc/html/license.html
+No external account, network provider, voice, or remote analytics.

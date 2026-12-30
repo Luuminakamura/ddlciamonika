@@ -76,7 +76,7 @@ def thin_device(binary, kind=2):
 def inspect(app):
     check(app.is_dir() and app.suffix=='.app' and not app.is_symlink(), 'Missing app')
     p = plistlib.loads((app/'Info.plist').read_bytes())
-    check(p['CFBundleIdentifier']=='br.clivre.ios.check' and p['CFBundlePackageType']=='APPL','Bundle')
+    check(p['CFBundleIdentifier']=='br.clivre.ios.probe3' and p['CFBundlePackageType']=='APPL','Bundle')
     check(p['CFBundleSupportedPlatforms']==['iPhoneOS'] and p['MinimumOSVersion']=='15.0','Platform')
     check(not p.get('NSAppTransportSecurity'), 'Unexpected ATS settings')
     for path in app.rglob('*'):

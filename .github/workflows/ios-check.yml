@@ -1,17 +1,17 @@
-name: iOS offline bridge check
+name: Alpha 3 standalone device test
 on:
   workflow_dispatch:
   # Explicit request commit on the isolated branch, even before default-branch registration.
   push:
-    branches: [ios-alpha2-public-check]
+    branches: [ios-alpha3-device]
     paths: [ios-check/request.txt]
 permissions:
   contents: read
 jobs:
   device:
-    if: github.repository == 'Luuminakamura/ddlciamonika' && github.event.repository.private == false && github.ref == 'refs/heads/ios-alpha2-public-check'
+    if: github.repository == 'Luuminakamura/ddlciamonika' && github.event.repository.private == false && github.ref == 'refs/heads/ios-alpha3-device'
     runs-on: macos-15-intel
-    timeout-minutes: 25
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
@@ -19,3 +19,16 @@ jobs:
           sparse-checkout: ios-check
       - name: Compile offline bridge and verify temporary unsigned device IPA
         run: bash ios-check/check.sh
+      - name: Retain standalone test and licenses only
+        id: delivery
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: ConversaLivre-iOS-Alpha3-Prova
+          path: ${{ runner.temp }}/verified/
+          retention-days: 21
+          compression-level: 0
+          if-no-files-found: error
+      - name: Test simulator separately
+        timeout-minutes: 10
+        continue-on-error: true
+        run: bash ios-check/simulator.sh

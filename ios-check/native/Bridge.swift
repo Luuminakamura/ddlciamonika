@@ -106,6 +106,9 @@ final class Bridge {
             box.addTextField { text in
                 text.text = draft.flatMap { self.drafts[$0] } ?? (p["initial"] as? String)
                 text.autocorrectionType = .no
+                text.spellCheckingType = .no
+                text.autocapitalizationType = .sentences
+                text.clearButtonMode = .whileEditing
                 text.smartQuotesType = .no
                 text.smartDashesType = .no
                 text.adjustsFontForContentSizeCategory = true

@@ -35,10 +35,13 @@ mkdir -p "$modules"
 cp native.py "$modules/"
 touch "$modules/__init__.py"
 cp script.rpy "$tmp/CLTest/game/"
+cp ios-icon.png "$tmp/CLTest/ios-icon.png"
 env -u PYTHONPATH "$engine/renpy.sh" "$tmp/CLTest" compile
 env -u PYTHONPATH "$engine/renpy.sh" "$engine/launcher" ios_create "$tmp/CLTest" "$tmp/project" >"$tmp/create.log"
 python3 scripts/attach.py "$tmp/project" "$tmp/linked" CLTest
 cd "$tmp/linked"
+cp "$engine/LICENSE.txt" "$tmp/linked/base/RENPY-LICENSE.txt"
+cp "$OLDPWD/NOTICE.txt" "$tmp/linked/base/"
 test -s base/game/script.rpyc
 test -s base/game/python-packages/clios/native.py
 test -s base/lib/python2.7/ctypes/__init__.pyo
@@ -64,9 +67,10 @@ for line in open(sys.argv[1],errors='replace'):
         seen.add(line)
 PYTHON
 }
+/usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName CL Alpha 3" "$tmp/linked/Info.plist"
 xcodebuild -quiet -project "$tmp/linked/CLTest.xcodeproj" -scheme CLTest -configuration Release \
   -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath "$tmp/build" \
-  PRODUCT_BUNDLE_IDENTIFIER=br.clivre.ios.check ARCHS=arm64 ONLY_ACTIVE_ARCH=NO \
+  PRODUCT_BUNDLE_IDENTIFIER=br.clivre.ios.probe3 ARCHS=arm64 ONLY_ACTIVE_ARCH=NO \
   CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build >"$tmp/build.log" 2>&1 || { status=$?; diagnose; exit "$status"; }
 echo "::notice::Xcode device target built"
 app="$tmp/build/Build/Products/Release-iphoneos/CLTest.app"
@@ -77,4 +81,13 @@ echo "::notice::ARM64 IPA validated. SHA256 $digest"
 if [[ -z ${GITHUB_ACTIONS:-} && -n ${LOCAL_OUTPUT:-} ]]; then
   test ! -e "$LOCAL_OUTPUT"
   cp "$tmp/CLTest.ipa" "$LOCAL_OUTPUT"
+fi
+if [[ ${GITHUB_ACTIONS:-} == true ]]; then
+  out="$RUNNER_TEMP/verified"
+  mkdir "$out"
+  cp "$tmp/CLTest.ipa" "$out/ConversaLivre-iOS-Alpha3-Prova.ipa"
+  cp "$engine/LICENSE.txt" "$out/RENPY-LICENSE.txt"
+  cp NOTICE.txt "$out/"
+  (cd "$out"; shasum -a 256 *.ipa >SHA256SUMS.txt)
+  mv "$tmp/linked" "$RUNNER_TEMP/probe-sim"
 fi

@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+<defs>
+ <linearGradient id="pink" x1="0" y1="0" x2="0.5" y2="1"><stop stop-color="#ff91b1"/><stop offset="1" stop-color="#cf225d"/></linearGradient>
+ <linearGradient id="petal" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#ff8daa"/><stop offset="1" stop-color="#ee3869"/></linearGradient>
+ <path id="bubble" d="M516 149C299 149 126 296 126 475C126 598 199 683 297 743Q303 801 253 861Q373 858 454 794C693 825 900 683 900 475C900 292 732 149 516 149Z"/>
+ <path id="p" fill="url(#petal)" d="M0 -29C-54 -42 -123 -166 -49 -196Q-18 -206 0 -172Q18 -206 49 -196C123 -166 54 -42 0 -29"/>
+</defs>
+<rect width="1024" height="1024" fill="url(#pink)"/>
+<g xmlns:xlink="http://www.w3.org/1999/xlink">
+<use xlink:href="#bubble" fill="#a51e53" opacity=".38" transform="translate(0 24)"/>
+<use xlink:href="#bubble" fill="#fff9f3"/>
+<g transform="translate(512 491) scale(1.18)">
+<path fill="#44bba1" d="M95 -72Q99 -174 229 -175Q210 -65 95 -72Z"/>
+<use xlink:href="#p"/><use xlink:href="#p" transform="rotate(72)"/><use xlink:href="#p" transform="rotate(144)"/><use xlink:href="#p" transform="rotate(216)"/><use xlink:href="#p" transform="rotate(288)"/>
+<circle r="25" fill="#ffb03b"/></g></g></svg>
